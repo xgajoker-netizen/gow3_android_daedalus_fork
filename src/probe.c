@@ -398,7 +398,7 @@ static void install_cheats(const char *app0, Segment *segments, uint64_t count, 
                 !gow3_cheat_signature_match(hook, image + hook->offset, size - hook->offset)) valid = 0;
         }
         if (!valid || !found) {
-            printf("Cheats: %s unavailable (code signature mismatch)\\n", names[id]);
+            printf("Cheats: %s unavailable (code signature mismatch)\n", names[id]);
             continue;
         }
         unsigned char *stubs = allocate(page_size);
@@ -424,7 +424,7 @@ static void install_cheats(const char *app0, Segment *segments, uint64_t count, 
             relative[i] = (int32_t)delta;
         }
         if (!valid) {
-            printf("Cheats: %s unavailable (native jump range)\\n", names[id]);
+            printf("Cheats: %s unavailable (native jump range)\n", names[id]);
             continue;
         }
         for (unsigned i = 0; i < GOW3_CHEAT_HOOK_COUNT; ++i) {
@@ -453,12 +453,12 @@ static void install_cheats(const char *app0, Segment *segments, uint64_t count, 
             }
         }
         if (!valid) {
-            printf("Cheats: %s unavailable (FEX hook registration failed)\\n", names[id]);
+            printf("Cheats: %s unavailable (FEX hook registration failed)\n", names[id]);
             continue;
         }
 #endif
         gow3_cheat_status(id);
-        printf("Cheats: %s ready (CUSA01715 v01.02, live toggle)\\n", names[id]);
+        printf("Cheats: %s ready (CUSA01715 v01.02, live toggle)\n", names[id]);
     }
 }
 
