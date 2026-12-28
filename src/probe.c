@@ -364,6 +364,7 @@ extern void gow3_stat_multipliers_status(int damage, int orb_pickup);
 
 /* Cheat stubs execute as guest x86-64 code on both native and FEX hosts.
  * FEX enters each stub through guest_cpu_hook; the stub itself runs in the guest JIT. */
+#if !defined(GUEST_CPU_NATIVE)
 typedef struct { uintptr_t address, stub; } Gow3FexCheatTarget;
 static Gow3FexCheatTarget fex_cheat_targets[64];
 static unsigned fex_cheat_target_count;
@@ -377,6 +378,7 @@ static void fex_cheat_dispatch(GuestRegs *regs) {
     }
 }
 
+#endif
 static void install_cheats(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
     char path[4096], serial[32] = "", version[32] = "";
     snprintf(path, sizeof(path), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
