@@ -373,3 +373,16 @@ const char* UpscalerName(int upscaler) {
 }
 
 } // namespace Gow3Settings
+
+/* C ABI consumed by the guest-code cheat stubs in src/probe.c. The address
+ * points at the live atomic flag; the x86-64 stub only reads its byte value. */
+extern "C" uintptr_t gow3_cheat_flag(unsigned id) {
+    if (id >= GOW3_CHEAT_COUNT) return 0;
+    auto& flag = Gow3Settings::Get().cheats[id];
+    return reinterpret_cast<uintptr_t>(&flag);
+}
+
+extern "C" void gow3_cheat_status(unsigned id) {
+    if (id >= GOW3_CHEAT_COUNT) return;
+    Gow3Settings::Get().cheats_supported.fetch_or(1u << id, std::memory_order_release);
+}
