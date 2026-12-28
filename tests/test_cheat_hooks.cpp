@@ -101,5 +101,5 @@ int main(int argc, char** argv) {
         munmap(executable, 4096);
 #endif
     }
-    std::puts("cheat-hooks-test: OK (6 hooks, live toggles, registers, flags, signatures, non-player health)");
+    std::puts("cheat-hooks-test: OK (5 CUSA01715 hooks, live toggles, registers, flags, signatures, non-player health)");
 }
