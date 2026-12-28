@@ -18,16 +18,6 @@ static uint32_t read32(const uint8_t* p, size_t offset) {
 static void write32(uint8_t* p, size_t offset, uint32_t value) {
     std::memcpy(p + offset, &value, sizeof(value));
 }
-static void set_base(GuestRegs& regs, unsigned id, uintptr_t base) {
-    switch (id) {
-    case GOW3_CHEAT_HEALTH: regs.gpr[GUEST_R13] = base; break;
-    case GOW3_CHEAT_MAGIC:
-    case GOW3_CHEAT_RAGE: regs.gpr[GUEST_RBX] = base; break;
-    case GOW3_CHEAT_ITEM:
-    case GOW3_CHEAT_ORBS: regs.gpr[GUEST_RDI] = base; break;
-    default: assert(false);
-    }
-}
 static unsigned displacement(unsigned id) {
     switch (id) {
     case GOW3_CHEAT_HEALTH: return 0x1cc;
