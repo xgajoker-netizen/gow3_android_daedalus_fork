@@ -362,32 +362,58 @@ extern uintptr_t gow3_damage_multiplier(int taken);
 extern uintptr_t gow3_orb_pickup_multiplier(unsigned kind);
 extern void gow3_stat_multipliers_status(int damage, int orb_pickup);
 
-/* The hook installers write x86-64 machine-code stubs into the image; they only apply when the
- * guest runs on the host CPU. Under the JIT this needs guest_cpu_hook (not wired yet), so they
- * are compiled out there (their calls below are gated the same way). */
-#if defined(GUEST_CPU_NATIVE)
+/* Cheat stubs execute as guest x86-64 code on both native and FEX hosts.
+ * FEX enters each stub through guest_cpu_hook; the stub itself runs in the guest JIT. */
+typedef struct { uintptr_t address, stub; } Gow3FexCheatTarget;
+static Gow3FexCheatTarget fex_cheat_targets[64];
+static unsigned fex_cheat_target_count;
+
+static void fex_cheat_dispatch(GuestRegs *regs) {
+    for (unsigned i = 0; i < fex_cheat_target_count; ++i) {
+        if (fex_cheat_targets[i].address == regs->rip) {
+            regs->rip = fex_cheat_targets[i].stub;
+            return;
+        }
+    }
+}
+
 static void install_cheats(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
     char path[4096], serial[32] = "", version[32] = "";
     snprintf(path, sizeof(path), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
     sfo_value(path, "TITLE_ID", serial, sizeof(serial), NULL);
     sfo_value(path, "APP_VER", version, sizeof(version), NULL);
-    if (strcmp(serial, "CUSA01623") || strcmp(version, "01.02")) return;
-    const char *names[] = {"health", "magic", "item meter", "Rage of Sparta", "red orbs",
-                           "Very Hard unlock", "infinite double jumps"};
-    for (unsigned id = 0; id < GOW3_CHEAT_COUNT; ++id) {
-        int valid = 1;
+    if (strcmp(serial, "CUSA01715") || strcmp(version, "01.02")) {
+        printf("Cheats: unsupported title/version (%s %s)\\n", serial, version);
+        return;
+    }
+    const char *names[] = {"health", "magic", "item meter", "Rage of Sparta", "red orbs"};
+    for (unsigned id = 0; id < 5; ++id) {
+        int valid = 1, found = 0;
         for (unsigned i = 0; i < GOW3_CHEAT_HOOK_COUNT; ++i) {
             const Gow3CheatHook *hook = &gow3_cheat_hooks[i];
             if (hook->id != id) continue;
+            ++found;
             if (hook->offset > size || hook->length > size - hook->offset ||
                 !mapped(segments, count, hook->offset, hook->length) ||
                 !gow3_cheat_signature_match(hook, image + hook->offset, size - hook->offset)) valid = 0;
         }
-        if (!valid) {
-            printf("Cheats: %s unavailable (code signature mismatch)\n", names[id]);
+        if (!valid || !found) {
+            printf("Cheats: %s unavailable (code signature mismatch)\\n", names[id]);
             continue;
         }
         unsigned char *stubs = allocate(page_size);
+        unsigned made = 0;
+        for (unsigned i = 0; i < GOW3_CHEAT_HOOK_COUNT; ++i) {
+            const Gow3CheatHook *hook = &gow3_cheat_hooks[i];
+            if (hook->id != id) continue;
+            unsigned char *stub = stubs + i * 256;
+            gow3_cheat_build_stub(stub, hook, gow3_cheat_flag(id),
+                                 (uintptr_t)(image + hook->offset + hook->length));
+            ++made;
+        }
+        if (!made) continue;
+        protect(stubs, page_size, 5);
+#if defined(GUEST_CPU_NATIVE)
         int32_t relative[GOW3_CHEAT_HOOK_COUNT] = {0};
         for (unsigned i = 0; i < GOW3_CHEAT_HOOK_COUNT; ++i) {
             const Gow3CheatHook *hook = &gow3_cheat_hooks[i];
@@ -396,14 +422,11 @@ static void install_cheats(const char *app0, Segment *segments, uint64_t count, 
             int64_t delta = (int64_t)(uintptr_t)stub - (int64_t)(uintptr_t)(image + hook->offset + 5);
             if (delta < INT32_MIN || delta > INT32_MAX) { valid = 0; break; }
             relative[i] = (int32_t)delta;
-            gow3_cheat_build_stub(stub, hook, gow3_cheat_flag(id),
-                                 (uintptr_t)(image + hook->offset + hook->length));
         }
         if (!valid) {
-            printf("Cheats: %s unavailable (hook outside relative-jump range)\n", names[id]);
+            printf("Cheats: %s unavailable (native jump range)\\n", names[id]);
             continue;
         }
-        protect(stubs, page_size, 5);
         for (unsigned i = 0; i < GOW3_CHEAT_HOOK_COUNT; ++i) {
             const Gow3CheatHook *hook = &gow3_cheat_hooks[i];
             if (hook->id != id) continue;
@@ -411,11 +434,35 @@ static void install_cheats(const char *app0, Segment *segments, uint64_t count, 
             memcpy(image + hook->offset + 1, &relative[i], 4);
             memset(image + hook->offset + 5, 0x90, hook->length - 5);
         }
+#else
+        guest_cpu_code((uintptr_t)stubs, page_size);
+        for (unsigned i = 0; i < GOW3_CHEAT_HOOK_COUNT; ++i) {
+            const Gow3CheatHook *hook = &gow3_cheat_hooks[i];
+            if (hook->id != id) continue;
+            if (fex_cheat_target_count >= sizeof(fex_cheat_targets) / sizeof(fex_cheat_targets[0])) {
+                valid = 0;
+                break;
+            }
+            const uintptr_t site = (uintptr_t)(image + hook->offset);
+            const uintptr_t stub = (uintptr_t)(stubs + i * 256);
+            fex_cheat_targets[fex_cheat_target_count++] = (Gow3FexCheatTarget){site, stub};
+            if (!guest_cpu_hook(site, hook->length, fex_cheat_dispatch)) {
+                --fex_cheat_target_count;
+                valid = 0;
+                break;
+            }
+        }
+        if (!valid) {
+            printf("Cheats: %s unavailable (FEX hook registration failed)\\n", names[id]);
+            continue;
+        }
+#endif
         gow3_cheat_status(id);
-        printf("Cheats: %s ready (live toggle, initially disabled unless saved)\n", names[id]);
+        printf("Cheats: %s ready (CUSA01715 v01.02, live toggle)\\n", names[id]);
     }
 }
 
+#if defined(GUEST_CPU_NATIVE)
 /* Damage hook for the enemy health bar (src/actor_hook.h). Always
  * installed when the code matches: it only records values; the overlay decides what to show. */
 static void install_actor_watch(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
@@ -869,13 +916,9 @@ int main(int argc, char **argv) {
         _exit(missing ? 1 : 0); /* no destructors: GPU threads are running */
     }
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
+if (gpu_enabled) install_cheats(app0, segments, ns, size);
 #if defined(GUEST_CPU_NATIVE)
-    /* These hooks write x86-64 machine-code stubs straight into the image (0xe9 jumps), which is
-     * only meaningful when the game's code runs on the host CPU. Under the JIT the image is
-     * translated, so live code patching needs the JIT's own hook path (guest_cpu_hook, not yet
-     * wired here): the game runs without cheats, the health bar and the orb multipliers. */
     if (gpu_enabled) install_orb_multiplier(app0, segments, ns, size);
-    if (gpu_enabled) install_cheats(app0, segments, ns, size);
     if (gpu_enabled) install_actor_watch(app0, segments, ns, size);
     if (gpu_enabled) install_stat_multipliers(app0, segments, ns, size);
 #else
