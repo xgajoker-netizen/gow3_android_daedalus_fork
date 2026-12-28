@@ -379,7 +379,7 @@ static void fex_cheat_dispatch(GuestRegs *regs) {
 }
 
 #endif
-static void install_cheats(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
+__attribute__((unused)) static void install_cheats(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
     char path[4096], serial[32] = "", version[32] = "";
     snprintf(path, sizeof(path), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
     sfo_value(path, "TITLE_ID", serial, sizeof(serial), NULL);
