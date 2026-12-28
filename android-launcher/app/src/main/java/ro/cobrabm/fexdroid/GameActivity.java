@@ -58,7 +58,7 @@ public final class GameActivity extends Activity {
     private LinearLayout drawerItems;
     private TextView status;
     private View resume;
-    private LinearLayout gameSettingsItem, cheatsItem, graphicsItem, controllerItem, swapFaceItem;
+    private LinearLayout gameSettingsItem, graphicsItem, controllerItem, swapFaceItem;
     private TouchControllerOverlay controllerOverlay;
     private PadBridge pad;
     private AudioBridge audio;
@@ -231,10 +231,6 @@ public final class GameActivity extends Activity {
 
         section("Game");
         resume=menuItem("ic_play","Resume game",null,() -> closeDrawer());
-        cheatsItem=menuItem("ic_cheats","Cheats","",() -> {
-            closeDrawer();
-            new SettingsDialog(this,new File(BASE,"gow3.ini"),this::restartGame).showCheats();
-        });
         menuItem("ic_refresh","Restart game","Unsaved progress is lost",() -> new AlertDialog.Builder(this)
             .setTitle(UiText.get(this, "Restart God of War III?")).setMessage(UiText.get(this, "Any unsaved progress will be lost."))
             .setNegativeButton(UiText.get(this, "Cancel"),null).setPositiveButton(UiText.get(this, "Restart"),(dialog,which) -> restartGame()).show());
@@ -350,13 +346,6 @@ public final class GameActivity extends Activity {
     }
     /** The rows' second lines: the current settings, read when the drawer opens. */
     private void refreshDrawer() {
-        java.util.List<String> cheats=new java.util.ArrayList<>();
-        if ("1".equals(setting("cheat_health"))) cheats.add("health");
-        if ("1".equals(setting("cheat_magic"))) cheats.add("magic");
-        if ("1".equals(setting("cheat_item"))) cheats.add("items");
-        if ("1".equals(setting("cheat_rage"))) cheats.add("Rage");
-        if ("1".equals(setting("cheat_orbs"))) cheats.add("red orbs");
-        setDetail(cheatsItem,cheats.isEmpty() ? "Off" : String.join(" · ",cheats));
         String upscaler="off".equals(setting("upscaler")) ? "No upscaling" : "FSR 3.1";
         String limit=setting("fps_limit");
         // 取值域与 SettingsDialog.FPS_VALUES 一致：只有 30/60/120/240 会按原值显示，0 是"不限制"，
