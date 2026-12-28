@@ -52,7 +52,6 @@ def validate_payload(payload, expected_hash):
                 raise ValueError('Bundled driver differs from the exact pinned build: '+directory)
 
 
-
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('apk',type=Path)
@@ -60,11 +59,12 @@ def main():
     a=p.parse_args()
     badging=subprocess.check_output([a.aapt,'dump','badging',str(a.apk)],text=True)
     for expected in ["name='com.gow3.android.bionic'","sdkVersion:'30'","targetSdkVersion:'28'",
-                     "native-code: 'arm64-v8a'","versionName='2.1.6-daedalus.4-bionic'"]:
+                     "native-code: 'arm64-v8a'","versionName='2.1.7-daedalus.1-bionic'"]:
         if expected not in badging:raise ValueError('APK identity mismatch: '+expected)
     with zipfile.ZipFile(a.apk) as apk:
         apk.getinfo('lib/arm64-v8a/libgow3present.so')
         validate_payload(apk.read('assets/runtime.payload'),apk.read('assets/runtime.sha256').decode())
     print('Validated separate ARM64 Bionic APK: identity, payload hash, driver pin and game-free contents')
+
 
 if __name__=='__main__':main()
