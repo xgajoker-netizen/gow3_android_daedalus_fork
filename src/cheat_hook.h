@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #ifndef GOW3_CHEAT_HOOK_H
 #define GOW3_CHEAT_HOOK_H
+#include "guest_cpu.h"
 #include <stdint.h>
 #include <string.h>
 
@@ -35,6 +36,72 @@ static const Gow3CheatHook gow3_cheat_hooks[] = {
      {0xc7,0x87,0xe8,0x01,0,0,0xf0,0x23,0x74,0x49}}
 };
 #define GOW3_CHEAT_HOOK_COUNT (sizeof(gow3_cheat_hooks)/sizeof(gow3_cheat_hooks[0]))
+
+/* FEX traps the original instruction and performs its equivalent scalar operation here.
+ * This avoids transferring execution from the JIT into a separately generated guest stub. */
+static inline void gow3_cheat_set_xmm_scalar(GuestRegs *regs, unsigned reg, uint32_t value) {
+    regs->xmm[reg][0] = value;
+    regs->xmm[reg][1] = 0;
+    regs->xmm[reg][2] = 0;
+    regs->xmm[reg][3] = 0;
+}
+
+static inline void gow3_cheat_emulate_fex(GuestRegs *regs, const Gow3CheatHook *hook) {
+    uintptr_t base = 0;
+    uint32_t displacement = 0;
+    unsigned value_reg = 0;
+    switch (hook->id) {
+    case GOW3_CHEAT_HEALTH:
+        base = (uintptr_t)regs->gpr[GUEST_R13]; displacement = 0x1cc; value_reg = 0; break;
+    case GOW3_CHEAT_MAGIC:
+        base = (uintptr_t)regs->gpr[GUEST_RBX]; displacement = 0x1d0; value_reg = 0; break;
+    case GOW3_CHEAT_ITEM:
+        base = (uintptr_t)regs->gpr[GUEST_RDI]; displacement = 0x1d4; value_reg = 0; break;
+    case GOW3_CHEAT_RAGE:
+        base = (uintptr_t)regs->gpr[GUEST_RBX]; displacement = 0x1d8; value_reg = 1; break;
+    case GOW3_CHEAT_ORBS:
+        base = (uintptr_t)regs->gpr[GUEST_RDI]; displacement = 0x1e8; value_reg = 0; break;
+    default:
+        regs->rip += hook->length;
+        return;
+    }
+
+    if (!base || base > UINTPTR_MAX - 0x298) {
+        regs->rip += hook->length;
+        return;
+    }
+    const uintptr_t destination = base + displacement;
+    uint32_t value = (uint32_t)regs->xmm[value_reg][0];
+
+    switch (hook->id) {
+    case GOW3_CHEAT_HEALTH: {
+        uint8_t protected_state = 0;
+        memcpy(&protected_state, (const void *)(base + 0x298), sizeof(protected_state));
+        if (!protected_state) {
+            memcpy(&value, (const void *)(base + 0x1d0), sizeof(value));
+            gow3_cheat_set_xmm_scalar(regs, 0, value);
+        }
+        break;
+    }
+    case GOW3_CHEAT_MAGIC:
+    case GOW3_CHEAT_ITEM:
+        memcpy(&value, (const void *)destination, sizeof(value));
+        gow3_cheat_set_xmm_scalar(regs, 0, value);
+        break;
+    case GOW3_CHEAT_RAGE:
+        value = UINT32_C(0x4e6e6b28);
+        break;
+    case GOW3_CHEAT_ORBS:
+        value = UINT32_C(0x497423f0);
+        break;
+    default:
+        break;
+    }
+
+    memcpy((void *)destination, &value, sizeof(value));
+    regs->rip += hook->length;
+}
+
 static inline int gow3_cheat_signature_match(const Gow3CheatHook *hook,
                                             const unsigned char *code, uint64_t size) {
     return size >= hook->length && !memcmp(code, hook->original, hook->length);

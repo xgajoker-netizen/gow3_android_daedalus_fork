@@ -362,20 +362,23 @@ extern uintptr_t gow3_damage_multiplier(int taken);
 extern uintptr_t gow3_orb_pickup_multiplier(unsigned kind);
 extern void gow3_stat_multipliers_status(int damage, int orb_pickup);
 
-/* Cheat stubs execute as guest x86-64 code on both native and FEX hosts.
- * FEX enters each stub through guest_cpu_hook; the stub itself runs in the guest JIT. */
+/* Native x86 uses guest-code stubs. FEX traps the replaced instruction and emulates its
+ * scalar register/memory effects directly in this host callback. */
 #if !defined(GUEST_CPU_NATIVE)
-typedef struct { uintptr_t address, stub; } Gow3FexCheatTarget;
+typedef struct { uintptr_t address; const Gow3CheatHook *hook; } Gow3FexCheatTarget;
 static Gow3FexCheatTarget fex_cheat_targets[64];
 static unsigned fex_cheat_target_count;
 
 static void fex_cheat_dispatch(GuestRegs *regs) {
     for (unsigned i = 0; i < fex_cheat_target_count; ++i) {
-        if (fex_cheat_targets[i].address == regs->rip) {
-            regs->rip = fex_cheat_targets[i].stub;
+        const Gow3FexCheatTarget *target = &fex_cheat_targets[i];
+        if (target->address == regs->rip) {
+            gow3_cheat_emulate_fex(regs, target->hook);
             return;
         }
     }
+    fprintf(stderr, "STOP: FEX cheat hook target not found at %#" PRIxPTR "\n", regs->rip);
+    _exit(22);
 }
 
 #endif
@@ -403,6 +406,7 @@ __attribute__((unused)) static void install_cheats(const char *app0, Segment *se
             printf("Cheats: %s unavailable (code signature mismatch)\n", names[id]);
             continue;
         }
+#if defined(GUEST_CPU_NATIVE)
         unsigned char *stubs = allocate(page_size);
         unsigned made = 0;
         for (unsigned i = 0; i < GOW3_CHEAT_HOOK_COUNT; ++i) {
@@ -415,7 +419,6 @@ __attribute__((unused)) static void install_cheats(const char *app0, Segment *se
         }
         if (!made) continue;
         protect(stubs, page_size, 5);
-#if defined(GUEST_CPU_NATIVE)
         int32_t relative[GOW3_CHEAT_HOOK_COUNT] = {0};
         for (unsigned i = 0; i < GOW3_CHEAT_HOOK_COUNT; ++i) {
             const Gow3CheatHook *hook = &gow3_cheat_hooks[i];
@@ -437,21 +440,24 @@ __attribute__((unused)) static void install_cheats(const char *app0, Segment *se
             memset(image + hook->offset + 5, 0x90, hook->length - 5);
         }
 #else
-        guest_cpu_code((uintptr_t)stubs, page_size);
-        for (unsigned i = 0; i < GOW3_CHEAT_HOOK_COUNT; ++i) {
-            const Gow3CheatHook *hook = &gow3_cheat_hooks[i];
-            if (hook->id != id) continue;
-            if (fex_cheat_target_count >= sizeof(fex_cheat_targets) / sizeof(fex_cheat_targets[0])) {
-                valid = 0;
-                break;
-            }
-            const uintptr_t site = (uintptr_t)(image + hook->offset);
-            const uintptr_t stub = (uintptr_t)(stubs + i * 256);
-            fex_cheat_targets[fex_cheat_target_count++] = (Gow3FexCheatTarget){site, stub};
-            if (!guest_cpu_hook(site, hook->length, fex_cheat_dispatch)) {
-                --fex_cheat_target_count;
-                valid = 0;
-                break;
+        const uintptr_t flag = gow3_cheat_flag(id);
+        const int enabled = flag &&
+            __atomic_load_n((const unsigned char *)flag, __ATOMIC_ACQUIRE) != 0;
+        if (enabled) {
+            for (unsigned i = 0; i < GOW3_CHEAT_HOOK_COUNT; ++i) {
+                const Gow3CheatHook *hook = &gow3_cheat_hooks[i];
+                if (hook->id != id) continue;
+                if (fex_cheat_target_count >= sizeof(fex_cheat_targets) / sizeof(fex_cheat_targets[0])) {
+                    valid = 0;
+                    break;
+                }
+                const uintptr_t site = (uintptr_t)(image + hook->offset);
+                fex_cheat_targets[fex_cheat_target_count++] = (Gow3FexCheatTarget){site, hook};
+                if (!guest_cpu_hook(site, hook->length, fex_cheat_dispatch)) {
+                    --fex_cheat_target_count;
+                    valid = 0;
+                    break;
+                }
             }
         }
         if (!valid) {
@@ -918,13 +924,7 @@ int main(int argc, char **argv) {
         _exit(missing ? 1 : 0); /* no destructors: GPU threads are running */
     }
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
-#if defined(GUEST_CPU_NATIVE)
     if (gpu_enabled) install_cheats(app0, segments, ns, size);
-#else
-    /* FEX guest hooks are disabled on Android until the hook trampoline is validated.
-     * The UI remains available, but live cheats must not destabilize game startup. */
-    if (gpu_enabled) printf("Cheats: live hooks disabled on FEX pending validation\\n");
-#endif
 #if defined(GUEST_CPU_NATIVE)
     if (gpu_enabled) install_orb_multiplier(app0, segments, ns, size);
     if (gpu_enabled) install_actor_watch(app0, segments, ns, size);

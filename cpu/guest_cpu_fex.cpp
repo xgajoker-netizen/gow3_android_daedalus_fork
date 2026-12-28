@@ -208,11 +208,18 @@ public:
             if (hooks[i].address != rip) {
                 continue;
             }
-            GuestRegs regs;
+            GuestRegs regs{};
             std::memcpy(regs.gpr, s.gregs, sizeof(regs.gpr));
+            const size_t xmm_bytes = wide_xmm ? sizeof(regs.xmm[0]) : 2 * sizeof(uint64_t);
+            for (unsigned reg = 0; reg < 2; ++reg) {
+                std::memcpy(regs.xmm[reg], Xmm(s, reg), xmm_bytes);
+            }
             regs.rip = rip;
             hooks[i].hook(&regs);
             std::memcpy(s.gregs, regs.gpr, sizeof(regs.gpr));
+            for (unsigned reg = 0; reg < 2; ++reg) {
+                std::memcpy(Xmm(s, reg), regs.xmm[reg], xmm_bytes);
+            }
             s.rip = regs.rip;
             return;
         }
