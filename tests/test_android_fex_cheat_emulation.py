@@ -15,10 +15,12 @@ class FexCheatEmulationTests(unittest.TestCase):
             self.skipTest("C++ compiler unavailable")
         with tempfile.TemporaryDirectory() as directory:
             executable = Path(directory) / "fex-cheat-test"
-            subprocess.run(
+            compiled = subprocess.run(
                 [compiler, "-std=c++20", "-Wall", "-Wextra", "-Werror",
                  str(ROOT / "tests/test_fex_cheat_emulation.cpp"), "-o", str(executable)],
-                check=True, text=True, capture_output=True,
+                text=True, capture_output=True,
             )
+            if compiled.returncode:
+                self.fail(compiled.stdout + "\\n" + compiled.stderr)
             result = subprocess.run([str(executable)], check=True, text=True, capture_output=True)
             self.assertIn("PASS: FEX cheat callback", result.stdout)
