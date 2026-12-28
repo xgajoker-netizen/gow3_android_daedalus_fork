@@ -231,6 +231,10 @@ public final class GameActivity extends Activity {
 
         section("Game");
         resume=menuItem("ic_play","Resume game",null,() -> closeDrawer());
+        menuItem("ic_tune","Cheats","Health · Magic · Red orbs",() -> {
+            closeDrawer();
+            new SettingsDialog(this,new File(BASE,"gow3.ini"),this::restartGame).showCheats();
+        });
         menuItem("ic_refresh","Restart game","Unsaved progress is lost",() -> new AlertDialog.Builder(this)
             .setTitle(UiText.get(this, "Restart God of War III?")).setMessage(UiText.get(this, "Any unsaved progress will be lost."))
             .setNegativeButton(UiText.get(this, "Cancel"),null).setPositiveButton(UiText.get(this, "Restart"),(dialog,which) -> restartGame()).show());
