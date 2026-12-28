@@ -1,20 +1,20 @@
-name: Daedalus Fork Bionic APK
+name: Daedalus Mali-G57 2.1.7 APK
 
 on:
   push:
-    branches: [android, experimental-bionic, cheats-cusa01715, mali-g57-final]
+    branches: [gow3-mali-g57-2.1.7]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: bionic-apk-${{ github.ref }}
+  group: gow3-mali-g57-2.1.7-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/android' || github.ref == 'refs/heads/experimental-bionic' || github.ref == 'refs/heads/cheats-cusa01715' || github.ref == 'refs/heads/mali-g57-final'
+    if: github.ref == 'refs/heads/gow3-mali-g57-2.1.7'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -77,13 +77,13 @@ jobs:
         with:
           path: .local-deps/android/bionic-development.keystore
           key: bionic-development-signing-v1
-      - name: Package, sign and validate experimental APK
+      - name: Package, sign and validate Mali-G57 2.1.7 APK
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           bash tools/android/bionic/build_apk.sh --package-only
       - uses: actions/upload-artifact@v4
         with:
-          name: Daedalus-Fork-Bionic-arm64
+          name: Daedalus-Mali-G57-2.1.7-arm64
           path: |
             out/release/God-of-War-III-Daedalus-Fork-v*-bionic-arm64.apk
             out/release/God-of-War-III-Daedalus-Fork-v*-bionic-arm64.apk.sha256
@@ -91,7 +91,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: Bionic-build-diagnostics
+          name: Mali-G57-2.1.7-build-diagnostics
           path: |
             .local-deps/android/bionic-build/**/*.log
             out/bionic/gpu/CMakeFiles/CMakeConfigureLog.yaml
