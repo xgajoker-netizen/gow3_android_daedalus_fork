@@ -918,7 +918,13 @@ int main(int argc, char **argv) {
         _exit(missing ? 1 : 0); /* no destructors: GPU threads are running */
     }
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
-if (gpu_enabled) install_cheats(app0, segments, ns, size);
+#if defined(GUEST_CPU_NATIVE)
+    if (gpu_enabled) install_cheats(app0, segments, ns, size);
+#else
+    /* FEX guest hooks are disabled on Android until the hook trampoline is validated.
+     * The UI remains available, but live cheats must not destabilize game startup. */
+    if (gpu_enabled) printf("Cheats: live hooks disabled on FEX pending validation\\n");
+#endif
 #if defined(GUEST_CPU_NATIVE)
     if (gpu_enabled) install_orb_multiplier(app0, segments, ns, size);
     if (gpu_enabled) install_actor_watch(app0, segments, ns, size);
