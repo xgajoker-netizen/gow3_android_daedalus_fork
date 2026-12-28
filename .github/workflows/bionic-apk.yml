@@ -1,4 +1,5 @@
 name: Daedalus Mali-G57 2.1.7 APK
+run-name: Mali-G57 2.1.7 isolated build
 
 on:
   push:
