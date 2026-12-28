@@ -2,7 +2,7 @@ name: Daedalus Fork Bionic APK
 
 on:
   push:
-    branches: [android, experimental-bionic, cheats-cusa01715]
+    branches: [android, experimental-bionic, cheats-cusa01715, mali-g57-final]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/android' || github.ref == 'refs/heads/experimental-bionic' || github.ref == 'refs/heads/cheats-cusa01715'
+    if: github.ref == 'refs/heads/android' || github.ref == 'refs/heads/experimental-bionic' || github.ref == 'refs/heads/cheats-cusa01715' || github.ref == 'refs/heads/mali-g57-final'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
