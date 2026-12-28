@@ -53,9 +53,11 @@ final class SettingsDialog {
     /** Cheats: code hooks of the game applied at start (build_gow3_patch_parts.py, run-gow3.sh).
      *  key MUST match the runtime's cheat_keys (gow3_settings.cpp): cheat_item is the singular one. */
     private static final String[][] CHEATS={
-        {"cheat_health","Infinite health","Your HP refills to full every frame","0"},
-        {"cheat_item","Infinite blood vials and items","Using a blood vial, bullet or other item leaves its count as it was "
-            +"(items moved to storage or given away stay too)","0"},
+        {"cheat_health","Infinite health","Kratos' health stays full.","0"},
+        {"cheat_magic","Infinite magic","Magic stays full.","0"},
+        {"cheat_item","Infinite item meter","The bow, Helios' head and boots meter stays full.","0"},
+        {"cheat_rage","Infinite Rage of Sparta","Rage of Sparta stays full.","0"},
+        {"cheat_orbs","Max red orbs","Red orbs stay at the maximum.","0"},
     };
     // One selector for all original and newly verified in-game resolutions.
     // The PS4 original uses the "native" storage key but appears as 1080p.
@@ -329,18 +331,7 @@ final class SettingsDialog {
     }
      */
 
-    /* showCheats() 与 writeCheatState() 已注释掉（入口也随之在 GameActivity 里隐藏）：作弊在
-     * Android 上根本不生效，属于误导入口。原因是 hook 根本没装上——
-     * src/probe.c 的 install_cheats() 被 `#if defined(GUEST_CPU_NATIVE)` 包着，而
-     * GUEST_CPU_NATIVE 只在 `__x86_64__` 时定义（src/guest_cpu.h:12）。Android 是 aarch64 交叉
-     * 编译（tools/android/build/aarch64-toolchain.cmake 的 CMAKE_C_COMPILER_TARGET），x86-64
-     * guest 跑在 FEXCore JIT 上，所以 probe.c 那段连调用带定义一起被编译掉了，源码注释写得很
-     * 直接："Under the JIT ... the game runs without cheats, the health bar and the orb
-     * multipliers"。gow3.ini 里的 cheat_health / cheat_item 会被 gow3_settings.cpp 读进
-     * Gow3Settings::cheats[]，但没有任何 hook 去读这些 flag，等于写了没人用。
-     * 附带：writeCheatState 写的 cheats.state 在本仓库也没有读取方（GOW3_CHEATS_FILE 只出现在
-     * 注释里），所以界面上"运行中即时生效"那句本来也不成立。
-     * 要接回来的前提是 probe.c 接上 JIT 的 hook 路径（guest_cpu_hook，注释标为 not yet wired）。
+    /** Cheats supported by the CUSA01715 v01.02 guest-code hooks. */
     void showCheats() {
         load();
         LinearLayout box=new LinearLayout(activity); box.setOrientation(LinearLayout.VERTICAL);
@@ -353,31 +344,19 @@ final class SettingsDialog {
             box.addView(note);
         }
         TextView restartNote=new TextView(activity); restartNote.setTextSize(13); restartNote.setAlpha(0.7f);
-        restartNote.setText(UiText.get(activity, "For God of War III 1.09 offline play. They switch at once, while you play."));
+        restartNote.setText(UiText.get(activity, "Apply restarts the game. Unsaved progress will be lost."));
         restartNote.setPadding(0,dp(8),0,0);
         box.addView(restartNote);
         ScrollView scroll=new ScrollView(activity); scroll.addView(box);
         new AlertDialog.Builder(activity).setTitle(UiText.get(activity, "Cheats")).setView(scroll)
             .setNegativeButton(UiText.get(activity, "Cancel"),null)
-            .setPositiveButton(UiText.get(activity, "Apply"),(d,w) -> {
+            .setPositiveButton(UiText.get(activity, "Apply & restart"),(d,w) -> {
                 Map<String,String> changed=new LinkedHashMap<>();
-                for (int i=0;i<CHEATS.length;++i) changed.put(CHEATS[i][0],toggles[i].isChecked() ? "1" : "0");
-                // The running game follows cheats.state (probe.c reads it): no restart.
-                boolean ok=save(changed) && writeCheatState(new File(file.getParentFile(),"cheats.state"),
-                    toggles[0].isChecked(),toggles[1].isChecked());
-                android.widget.Toast.makeText(activity,ok ? "Cheats applied" : "The cheats could not be saved",
-                    android.widget.Toast.LENGTH_SHORT).show();
+                for (int i=0;i<CHEATS.length;++i)
+                    changed.put(CHEATS[i][0],toggles[i].isChecked() ? "1" : "0");
+                apply(changed);
             }).show();
     }
 
-    // "10": infinite health on, items off (run-gow3.sh's GOW3_CHEATS_FILE), written whole then renamed.
-    private static boolean writeCheatState(File state,boolean health,boolean items) {
-        File temporary=new File(state.getPath()+".tmp");
-        try (Writer w=new OutputStreamWriter(new FileOutputStream(temporary),"UTF-8")) {
-            w.write((health ? "1" : "0")+(items ? "1" : "0")+"\n");
-        } catch (Exception ex) { android.util.Log.e("God of War III","cheats: "+ex); return false; }
-        return temporary.renameTo(state);
-    }
-     */
 
 }
