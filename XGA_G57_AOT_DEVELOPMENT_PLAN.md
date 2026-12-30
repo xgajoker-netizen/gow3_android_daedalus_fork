@@ -1,9 +1,10 @@
-# XGA Daedalus 3.0.0 — Mali-G57 AOT development
+# XGA Daedalus 3.0.0 — Mali-G57 FEX/JIT development
 
 ## Target
-- Device: Infinix X6853, MediaTek Helio G99, Mali-G57 MC2 (Job Manager generation).
+- Device: Infinix X6853, MediaTek Helio G99 / MT6789, Mali-G57 MC2 (Job Manager generation).
 - Android: 16 / API 36.
-- Base: official Daedalus 3.0.0 Bionic AOT source, commit `ab63209f53442e7e7f025fd09d06198e0c46e102`.
+- Base: official Daedalus 3.0.0 Bionic source, commit `ab63209f53442e7e7f025fd09d06198e0c46e102`.
+- G57 execution path: dedicated FEX/JIT runtime; the AOT-capable paths remain for other supported GPU families.
 - Existing XGA PanVK G57 driver work remains a separate backup and is not modified by this branch.
 - Game build recorded in the prior investigation: CUSA01715, APP_VER 01.02. EBOOT SHA-256: `6e72330e9092e5164049b865e5568f2d450904001a73fe0a2f4b39194c195b3c`.
 - Requested cheats: infinite health, infinite magic, infinite red orbs.
@@ -11,57 +12,62 @@
 ## Verified source blockers
 
 ### Mali-G57
-1. `GpuDriverManager.supportedCsfMali()` accepts Mali G610/G615/G620/G710/G715/G720/G725/G730 only.
-2. The source explicitly rejects older Job Manager GPUs including G52/G57/G76/G77/G78 from the PanVK CSF path.
-3. `maliCandidate()` requires Android 15+, `/dev/mali0`, no KGSL, and a supported CSF renderer.
-4. `RuntimeInstaller.ensure()` chooses `runtime.mali` only when `GpuDriverManager.useMaliRuntime()` returns true. G57 therefore currently selects the non-Mali runtime even if a custom PanVK driver is imported.
-5. `release_mali/run-bionic.sh` applies a CSF-oriented PanVK safe profile. It must not be blindly enabled on the G57 Job Manager driver.
-6. The user's XGA PanVK JM driver was observed working with Daedalus 2.1.6 on the same phone, but this is not proof that the 3.0.0 Bionic renderer/runtime path is compatible.
+1. The official source's Mali runtime selection is designed for supported Mali CSF GPUs; Mali-G57 is an older Job Manager generation and must not be routed into that CSF-only path.
+2. The G57 launcher now has a separate `runtime.g57` selection and validates that its manifest identifies `cpu_backend=fex-jit`.
+3. G57 detection uses the Mali-G57 renderer string and an MT6789 hardware fallback for firmware that does not expose the renderer early.
+4. Built-in PanVK packages target Mali CSF. G57 must use a compatible imported Job Manager PanVK driver under Custom; incompatible built-in selections are rejected with an explanation.
+5. The user's XGA PanVK JM driver was observed working with Daedalus 2.1.6 on the same phone, but that alone does not prove the 3.0.0 renderer is compatible.
 
 ### Cheats
-1. The official source has a FEX/JIT cheat-hook path using `guest_cpu_hook()`, but `probe.c` only calls it when `BB_AOT` is absent.
-2. The AOT launch sets `BB_AOT` to `libgow3aot.so`, so the existing FEX hook installer is deliberately skipped during AOT execution.
-3. The x86-64 native installer writes x86 E9 trampolines and is not valid for Android ARM64 AOT code.
-4. `src/cheat_hook.h` contains fixed CUSA01623 01.02 hook data. Those offsets/signatures must not be reused for CUSA01715 without independent byte-level validation.
-5. Existing tests exercise the x86/FEX trampoline logic, not a native ARM64 AOT patch path.
-6. GoldHEN's `CUSA01715_01.02.json` confirms the requested health, magic, and red-orb patch sites and original instruction bytes for the user's game revision. The runtime still uses unique multi-instruction signature scans and exact original-byte checks before installing any FEX hook; offsets alone are never trusted. Reference: https://github.com/GoldHEN/GoldHEN_Cheat_Repository/blob/main/json/CUSA01715_01.02.json
-6. No cheat is considered working until the exact CUSA01715 executable has validated hook sites and in-game behavior.
+1. The official source has a FEX/JIT cheat-hook path using `guest_cpu_hook()`; `probe.c` calls it only when `BB_AOT` is absent.
+2. The AOT launcher sets `BB_AOT`, so the existing FEX hook installer is skipped during AOT execution. The x86-64 native installer writes x86 trampolines and is not valid for Android ARM64 AOT code.
+3. The existing cheat hook table contains reference offsets from CUSA01623 01.02, but the runtime uses unique multi-instruction signature scans and exact original-byte checks rather than trusting offsets.
+4. GoldHEN's `CUSA01715_01.02.json` confirms the original instruction bytes and patch sites for the requested health, magic, and red-orb cheats. The matching original bytes are present in the hook table; full signatures must still match uniquely at runtime.
+5. No cheat is considered working until the exact CUSA01715 executable reports its hook as READY and the effect is verified in-game.
+6. Unsupported or ambiguous signatures must fail closed; no partial or guessed patch is allowed.
 
-## Development plan
+Reference: https://github.com/GoldHEN/GoldHEN_Cheat_Repository/blob/main/json/CUSA01715_01.02.json
 
-### Selected architecture for G57
-The first implementation will use the official 3.0.0 Bionic source with its existing FEX/JIT CPU backend on Mali-G57, rather than forcing the CSF-only AOT Mali runtime. This is a deliberate compatibility choice:
+## Selected architecture for G57
+
+The G57 path uses the official 3.0.0 Bionic source with its existing FEX/JIT CPU backend instead of forcing the CSF-only Mali AOT runtime:
 - The generic Bionic runtime builds and ships FEXCore.
 - The source already has a translated-code hook dispatcher (`guest_cpu_hook`) and a FEX cheat installer.
-- `probe.c` activates that installer only when `BB_AOT` is unset.
-- The G57 launcher will select FEX/JIT and keep the imported Job Manager PanVK driver; other GPU families retain their current AOT path.
-- This avoids pretending that x86 cheat trampolines can run as ARM64 AOT code. It may be slower than AOT, so performance must be measured rather than assumed.
+- The G57 launcher selects the dedicated `runtime.g57` payload and sets `GOW3_CPU_BACKEND=fex`.
+- The G57 preparation step skips AOT cache compilation; the game launch still performs the normal boot-image/patch preparation required by FEX.
+- The FEX runner leaves `BB_AOT` unset, which disables AOT-only UB2 shader rewrites (`GOW3_UB2_SHADER_EXACT`) and the UB2 2x2 VRS request. This is a plausible mitigation for the orange/square artifacts previously seen on Mali-G57, but it is not a proven graphics fix until device testing.
+- Other GPU families retain their existing AOT paths.
 
-An AOT-native cheat implementation remains a possible later optimization, but is not a prerequisite for the G57 release candidate.
+An ARM64 AOT-native cheat implementation may be explored later, but it is not required for this G57 release candidate.
 
-### Stage A — Runtime and device-path audit
-- Trace how `runtime.mali`, `release_mali/run-bionic.sh`, imported driver selection, and the Bionic GPU backend interact.
-- Add a distinct experimental Job Manager/Mali-G57 path; do not broaden the CSF whitelist or route G57 into a CSF-only driver.
-- Keep the current system Vulkan and original PanVK driver fallback paths intact.
-- Gate the experimental profile on a detected Mali-G57 renderer and an explicitly selected/imported PanVK Job Manager driver.
+## Development stages
 
-### Stage B — G57 FEX cheat integration
-- Inspect the AOT compiler's emitted code/report format and runtime entry points.
-- Design an ARM64 AOT-safe hook/patch mechanism with exact source-to-output mapping; do not transplant x86 trampolines into ARM64 code.
-- Validate each cheat's CUSA01715 signatures, all required sites, instruction boundaries, register/liveness assumptions, and rollback behavior.
-- Fail closed: if a signature or mapping is missing/ambiguous, leave that cheat disabled and report why.
-- Add startup status and host-side tests for enabled/disabled paths, code integrity, and unsupported signatures.
+### Stage A — Runtime and device path
+- Keep the CSF whitelist unchanged; do not pretend G57 is CSF.
+- Select `runtime.g57` only for a detected Mali-G57 / MT6789 device.
+- Validate the FEX/JIT runtime manifest and payload integrity before installation.
+- Preserve custom Job Manager PanVK driver import and reject incompatible built-in CSF PanVK selections.
+- Skip the AOT cache preparation stage on G57.
+
+### Stage B — FEX cheat integration
+- Keep the FEX hook installer reachable only when `BB_AOT` is absent.
+- Validate CUSA01715 01.02 health, magic, and red-orb signatures and original bytes.
+- Check hook capacity, instruction boundaries, trampoline generation, and FEX code-cache invalidation.
+- Report each requested hook as READY or unavailable; if any signature is missing or ambiguous, do not install that hook.
+- Keep cheat controls limited to the verified health, magic, and red-orb options.
 
 ### Stage C — Build and release checks
-- Run existing unit tests, add targeted tests for new logic, compile native runtime and Android launcher, and build an unsigned/signed debug artifact as the pipeline allows.
-- Validate APK ABI, manifest, runtime assets, driver packaging, and checksums.
+- Run targeted FEX, cheat, runtime-installer, launcher, and package tests.
+- Compile the native runtime and Android launcher; build and sign the APK.
+- Validate APK ABI, manifest, runtime assets, FEX backend identity, presenter consistency, release notices, and checksums.
 - Do not label the APK final until the build and static checks pass.
-- The user prefers to install only the final candidate. Consequently, real GPU rendering, stability, and in-game cheat validation remain an explicit final-device validation gate; do not claim these are proven by CI.
+- The user prefers to install only the final candidate. Real GPU rendering, stability, and in-game cheat behavior remain an explicit final-device validation gate; CI cannot prove those.
 
 ## Release criteria
 - APK installs and starts on the target Android 16 / ARM64 device.
-- Mali-G57 is routed to the Job Manager profile only with the verified compatible driver; no CSF assumptions are applied.
+- Mali-G57 is routed to the FEX/JIT runtime, not the CSF-only Mali AOT runtime.
+- A compatible imported Job Manager PanVK driver can be selected and loaded.
 - Game reaches gameplay without renderer regressions, crashes, or device-loss loops.
-- Infinite health, magic, and orbs each report verified/ready only for the matching CUSA01715 01.02 EBOOT and behave correctly in-game.
+- Infinite health, magic, and red orbs each report verified/READY only for the matching CUSA01715 01.02 executable and behave correctly in-game.
 - Unsupported game revisions safely disable affected cheats.
-- Existing working branches and the original PanVK RC11 backup remain untouched.
+- Existing working branches and the original XGA PanVK RC11 backup remain untouched.
