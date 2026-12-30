@@ -74,8 +74,8 @@ public final class RuntimeInstaller {
                 if (!path(root,relative).isFile()) throw new IllegalStateException("Incomplete Bionic runtime: "+relative);
             String identity = new String(Files.readAllBytes(path(root,"runtime-manifest.json").toPath()),
                     StandardCharsets.UTF_8);
-            if (!identity.contains("\"schema\": 1") || !identity.contains("\"runtime_backend\": \"bionic\"") ||
-                    !identity.contains(mali ? "\"application_id\": \"com.gow3.android.bionic.malitest\"" :
+            if (mali && !identity.contains("\"cpu_backend\": \"arm64-aot-only\""))
+                throw new IllegalStateException("Mali runtime must be ARM64 native-only");
                         "\"application_id\": \"com.gow3.android.bionic\"") ||
                     !identity.contains("\"java_package\": \"ro.cobrabm.fexdroid\""))
                 throw new IllegalStateException("Incompatible Bionic runtime identity");
