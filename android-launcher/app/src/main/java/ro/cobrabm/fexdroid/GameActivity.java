@@ -289,11 +289,13 @@ public final class GameActivity extends Activity {
 
         section("Game");
         resume=menuItem("ic_play","Resume game",null,() -> closeDrawer());
-        // Cheats are active on the G57 FEX path; changes are saved and applied on restart.
-        cheatsItem=menuItem("ic_cheats","Cheats","",() -> {
-            closeDrawer();
-            new SettingsDialog(this,new File(BASE,"gow3.ini"),this::restartGame).showCheats();
-        });
+        // Cheats are exposed only on the Mali-G57 FEX path; AOT devices keep their original UI.
+        if (bionicRuntime() && GpuDriverManager.isG57JobManager()) {
+            cheatsItem=menuItem("ic_cheats","Cheats","",() -> {
+                closeDrawer();
+                new SettingsDialog(this,new File(BASE,"gow3.ini"),this::restartGame).showCheats();
+            });
+        }
         menuItem("ic_refresh","Restart game","Unsaved progress is lost",() -> new AlertDialog.Builder(this)
             .setTitle(UiText.get(this, "Restart God of War III?")).setMessage(UiText.get(this, "Any unsaved progress will be lost."))
             .setNegativeButton(UiText.get(this, "Cancel"),null).setPositiveButton(UiText.get(this, "Restart"),(dialog,which) -> restartGame()).show());
@@ -494,11 +496,13 @@ public final class GameActivity extends Activity {
 
     private void refreshDrawer() {
         setDetail(displayModeItem,"1".equals(setting("android_fullscreen")) ? "Stretch to fill" : "Centered 16:9");
-        java.util.List<String> cheats=new java.util.ArrayList<>();
-        if ("1".equals(setting("cheat_health"))) cheats.add("infinite health");
-        if ("1".equals(setting("cheat_magic"))) cheats.add("infinite magic");
-        if ("1".equals(setting("cheat_orbs"))) cheats.add("infinite red orbs");
-        setDetail(cheatsItem,cheats.isEmpty() ? "Off" : String.join(" · ",cheats));
+        if (cheatsItem!=null) {
+            java.util.List<String> cheats=new java.util.ArrayList<>();
+            if ("1".equals(setting("cheat_health"))) cheats.add("infinite health");
+            if ("1".equals(setting("cheat_magic"))) cheats.add("infinite magic");
+            if ("1".equals(setting("cheat_orbs"))) cheats.add("infinite red orbs");
+            setDetail(cheatsItem,cheats.isEmpty() ? "Off" : String.join(" · ",cheats));
+        }
         // Do not expose any hidden upscaler choice in the in-game drawer.
         String displayResolution=setting("render_resolution");
         if (displayResolution==null || displayResolution.isEmpty()) displayResolution="720p";
