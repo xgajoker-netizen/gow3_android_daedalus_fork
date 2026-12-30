@@ -1,4 +1,4 @@
-name: XGA PanVK G57 RC11 baseline
+name: XGA PanVK G57 RC11 Release test
 
 on:
   workflow_dispatch:
@@ -45,7 +45,13 @@ jobs:
           python -c "import mesonbuild, packaging, setuptools, mako, yaml; print('Python build modules OK')"
           meson --version
 
-      - name: Build Android ARM64 PanVK
+      - name: Select release optimization profile
+        working-directory: mali-panvk
+        run: |
+          sed -i 's/-Dbuildtype=debugoptimized/-Dbuildtype=release/g' build.sh
+          grep -n -- '-Dbuildtype=' build.sh
+
+      - name: Build Android ARM64 PanVK Release test
         working-directory: mali-panvk
         run: |
           ./build.sh "$ANDROID_HOME/ndk/29.0.14206865"
@@ -62,7 +68,7 @@ jobs:
       - name: Upload PanVK RC11 baseline ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: XGA-PanVK-G57-RC11-baseline
+          name: XGA-PanVK-G57-RC11-release-test
           path: |
             mali-panvk/dist/*.zip
             mali-panvk/dist/SHA256SUMS.txt
