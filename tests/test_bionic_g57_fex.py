@@ -34,7 +34,7 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         self.assertIn("isG57JobManager()", manager)
         self.assertIn('Mali[- ]G57', manager)
         self.assertIn('hardware.contains("mt6789")', manager)
-        self.assertIn("built-in PanVK packages target Mali CSF", manager)
+        self.assertIn("Built-in PanVK packages target Mali CSF", manager)
         self.assertIn('if (GpuDriverManager.isG57JobManager())', activity)
         self.assertIn('env.put("GOW3_CPU_BACKEND","fex")', activity)
         self.assertIn("progress.accept(100);", preparation)
