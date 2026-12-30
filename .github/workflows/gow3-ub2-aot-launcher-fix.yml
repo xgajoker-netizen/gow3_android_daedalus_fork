@@ -63,12 +63,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p out/release-inputs/snap out/release-inputs/g57
-          gh run download 46324846360 --repo erickmendes22/gow3_android_daedalus_fork --name gow3-ub2-arm64-inline-unsigned --dir out/release-inputs/snap
-          (cd out/release-inputs/snap && sha256sum -c SHA256SUMS)
-          test "$(cat out/release-inputs/snap/source-commit.txt)" = a87b1894d4ddb8c424aa160bc679dd196f6313ea
-          # The FEX/JIT runtime is built from this branch's Bionic source. Reuse
-          # only its game-free runtime payload inside the 3.0.0 launcher APK.
+          mkdir -p out/release-inputs/g57
+          # This is a dedicated G57 build: only the FEX/JIT runtime is staged.
           fex_run="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow bionic-apk.yml --branch "$GITHUB_REF_NAME" --limit 20 --json databaseId,conclusion --jq '[.[] | select(.conclusion=="success")] | .[0].databaseId // empty')"
           [[ "$fex_run" =~ ^[0-9]+$ ]] || { echo "No successful G57 FEX runtime build found for this branch" >&2; exit 1; }
           gh run download "$fex_run" --repo "$GITHUB_REPOSITORY" --name God-of-War-III-Daedalus-2.1.8-arm64 --dir out/release-inputs/g57
@@ -78,8 +74,8 @@ jobs:
           actual="$(sha256sum "$fex_apk" | awk '{print $1}')"
           test "$expected" = "$actual"
           echo "GOW3_G57_FEX_APK=$fex_apk" >> "$GITHUB_ENV"
-          python3 tools/android/bionic/stage_dual_release.py verify-g57-inputs out/release-inputs/snap/GoW3-UB2-ARM64-Inline-2010837-unsigned.apk "$fex_apk"
-          python3 tools/android/bionic/stage_dual_release.py stage-g57-only out/release-inputs/snap/GoW3-UB2-ARM64-Inline-2010837-unsigned.apk "$fex_apk"
+          python3 tools/android/bionic/stage_dual_release.py verify-g57-inputs "$fex_apk"
+          python3 tools/android/bionic/stage_dual_release.py stage-g57-only "$fex_apk"
       - name: Assemble release 3.0.0 Bionic (same upgrade package)
         run: |
           set -euo pipefail
@@ -90,7 +86,7 @@ jobs:
           "$bt/zipalign" -P 16 -f 4 android-launcher/app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk "$apk"
           "$bt/zipalign" -P 16 -c 4 "$apk"
           python3 tools/android/bionic/validate_apk.py "$apk" --aapt "$bt/aapt" --g57-only
-          python3 tools/android/bionic/stage_dual_release.py verify-g57-only out/release-inputs/snap/GoW3-UB2-ARM64-Inline-2010837-unsigned.apk "$GOW3_G57_FEX_APK" "$apk"
+          python3 tools/android/bionic/stage_dual_release.py verify-g57-only "$GOW3_G57_FEX_APK" "$apk"
           "$bt/aapt" dump badging "$apk" > out/ub2-delivery/badging.txt
           cp "$bt/lib/apksigner.jar" out/ub2-delivery/apksigner.jar
           git rev-parse HEAD > out/ub2-delivery/source-commit.txt
