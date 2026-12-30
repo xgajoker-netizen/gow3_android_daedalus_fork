@@ -1,4 +1,4 @@
-name: XGA PanVK G57 RC11 JM reliability candidate
+name: XGA PanVK G57 RC11 MRT compiler-fix candidate
 
 on:
   workflow_dispatch:
@@ -29,6 +29,95 @@ jobs:
           grep -R -n 'job_templs\|job_sizes' src/panfrost/vulkan/jm/panvk_cmd_buffer.h
           grep -n 'panvk_pool_init(&cmdbuf->desc_pool, device, NULL' src/panfrost/vulkan/jm/panvk_vX_cmd_buffer.c
           git log -3 --oneline
+
+      - name: Apply adapted fixed-register fragment shader compiler fix
+        working-directory: mali-panvk
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("src/panfrost/compiler/bifrost/bi_ra.c")
+          s = p.read_text()
+
+          old = """   BITSET_WORD *skip = BITSET_CALLOC(first_reg);
+   bi_index *rename = calloc(first_reg, sizeof(*rename));"""
+          new = """   BITSET_WORD *skip = BITSET_CALLOC(first_reg);
+   BITSET_WORD *feeds_fixed = BITSET_CALLOC(first_reg);
+   bi_index *rename = calloc(first_reg, sizeof(*rename));"""
+          assert s.count(old) == 1, "unexpected allocation context"
+          s = s.replace(old, new)
+
+          old = """      const bool fixed = I->op == BI_OPCODE_BLEND || I->op == BI_OPCODE_ATEST ||
+                         I->op == BI_OPCODE_ZS_EMIT || I->op == BI_OPCODE_PHI ||
+                         I->op == BI_OPCODE_SPLIT_I32 ||
+                         I->op == BI_OPCODE_COLLECT_I32 || bi_is_tied(I);
+
+      bi_foreach_dest(I, d) {"""
+          new = """      const bool fixed = I->op == BI_OPCODE_BLEND || I->op == BI_OPCODE_ATEST ||
+                         I->op == BI_OPCODE_ZS_EMIT || I->op == BI_OPCODE_PHI ||
+                         I->op == BI_OPCODE_SPLIT_I32 ||
+                         I->op == BI_OPCODE_COLLECT_I32 || bi_is_tied(I);
+      const bool fixed_consumer = I->op == BI_OPCODE_BLEND ||
+                                  I->op == BI_OPCODE_ATEST ||
+                                  I->op == BI_OPCODE_ZS_EMIT ||
+                                  bi_is_tied(I);
+
+      bi_foreach_dest(I, d) {"""
+          assert s.count(old) == 1, "unexpected fixed-instruction context"
+          s = s.replace(old, new)
+
+          old = """      if (fixed && I->op != BI_OPCODE_COLLECT_I32) {
+         bi_foreach_ssa_src(I, s) {
+            if (I->src[s].value < first_reg)
+               BITSET_SET(skip, I->src[s].value);
+         }
+      }
+   }
+
+   bi_foreach_instr_global(ctx, I) {"""
+          new = """      if (fixed && I->op != BI_OPCODE_COLLECT_I32) {
+         bi_foreach_ssa_src(I, s) {
+            if (I->src[s].value < first_reg)
+               BITSET_SET(skip, I->src[s].value);
+         }
+      }
+
+      if (fixed_consumer) {
+         bi_foreach_ssa_src(I, s) {
+            if (I->src[s].value < first_reg)
+               BITSET_SET(feeds_fixed, I->src[s].value);
+         }
+      }
+   }
+
+   bi_foreach_instr_global(ctx, I) {"""
+          assert s.count(old) == 1, "unexpected fixed-consumer insertion point"
+          s = s.replace(old, new)
+
+          old = """      if (I->op != BI_OPCODE_COLLECT_I32 || I->nr_srcs < 2 ||
+          I->dest[0].value >= first_reg || I->dest[0].memory ||
+          BITSET_TEST(pinned, I->dest[0].value))"""
+          new = """      if (I->op != BI_OPCODE_COLLECT_I32 || I->nr_srcs < 2 ||
+          I->dest[0].value >= first_reg || I->dest[0].memory ||
+          BITSET_TEST(pinned, I->dest[0].value) ||
+          BITSET_TEST(feeds_fixed, I->dest[0].value))"""
+          assert s.count(old) == 1, "unexpected collect guard context"
+          s = s.replace(old, new)
+
+          old = """   free(rename);
+   free(pinned);"""
+          new = """   free(rename);
+   free(feeds_fixed);
+   free(pinned);"""
+          assert s.count(old) == 1, "unexpected cleanup context"
+          s = s.replace(old, new)
+
+          assert "feeds_fixed" in s
+          p.write_text(s)
+          print("Adapted fixed-register tracking patch applied exactly once.")
+          PY
+          git diff --check
+          git diff -- src/panfrost/compiler/bifrost/bi_ra.c
+          grep -n 'feeds_fixed\|fixed_consumer' src/panfrost/compiler/bifrost/bi_ra.c
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -63,7 +152,7 @@ jobs:
           sed -i 's/-Dbuildtype=debugoptimized/-Dbuildtype=release/g' build.sh
           grep -n -- '-Dbuildtype=' build.sh
 
-      - name: Build Android ARM64 PanVK JM reliability candidate
+      - name: Build Android ARM64 PanVK G57 MRT candidate
         working-directory: mali-panvk
         run: |
           ./build.sh "$ANDROID_HOME/ndk/29.0.14206865"
@@ -77,10 +166,10 @@ jobs:
         run: |
           sha256sum dist/*.zip | tee dist/SHA256SUMS.txt
 
-      - name: Upload PanVK G57 JM reliability candidate ZIP
+      - name: Upload PanVK G57 MRT compiler-fix candidate ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: XGA-PanVK-G57-JM-reliability-candidate
+          name: XGA-PanVK-G57-MRT-compiler-fix-candidate
           path: |
             mali-panvk/dist/*.zip
             mali-panvk/dist/SHA256SUMS.txt
