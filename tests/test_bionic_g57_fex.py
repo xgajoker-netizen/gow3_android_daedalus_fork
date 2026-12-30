@@ -40,6 +40,7 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         self.assertIn('env.put("GOW3_UB2_VRS","0")', activity)
         self.assertIn('env.put("GOW3_UB2_SHADER_EXACT","0")', activity)
         self.assertIn('env.put("GOW3_UB2_SHADER_REFINED","0")', activity)
+        self.assertIn('env.put("GOW3_UB2_MATRIX","0")', activity)
         self.assertIn("progress.accept(100);", preparation)
         self.assertIn("return 0;", preparation)
 
