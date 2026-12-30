@@ -34,10 +34,10 @@ jobs:
           sudo apt-get install -y wget ca-certificates meson ninja-build pkg-config \
             glslang-tools python3-mako python3-packaging python3-yaml
           wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
-          sudo bash /tmp/llvm.sh 21
+          sudo bash /tmp/llvm.sh 20
           sudo apt-get update
-          sudo apt-get install -y llvm-21-dev libclang-21-dev clang-21 \
-            libclc-21-dev libllvmspirvlib-21-dev
+          sudo apt-get install -y llvm-20-dev libclang-20-dev clang-20 \
+            libclc-20-dev libllvmspirvlib-20-dev
 
       - name: Build Android ARM64 PanVK
         working-directory: mali-panvk
