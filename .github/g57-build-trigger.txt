@@ -1,2 +1,2 @@
 Build the dedicated Mali-G57 FEX/JIT runtime artifact for the Daedalus 3.0.0 G57-only release.
-Bloodframe frame generation and built-in CSF PanVK are intentionally omitted for this Job Manager GPU target.
+Optional Bloodframe frame generation and built-in CSF PanVK are omitted; G57 uses the imported Job Manager PanVK driver.
