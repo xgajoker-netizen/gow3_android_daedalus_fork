@@ -108,7 +108,21 @@ def payload(apk, expected):
         raise ValueError('Pinned runtime payload mismatch')
     return data
 
-def verify_inputs(snap, mali):
+def fex_runtime(apk_path):
+    """Read and validate the generic FEX Bionic runtime used only by Mali-G57."""
+    with zipfile.ZipFile(apk_path) as source:
+        expected=source.read('assets/runtime.sha256').decode().strip()
+        data=payload(source,expected)
+    validate_payload(data,expected,native_only=False,application_id='com.gow3.android.bionic')
+    with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:
+        identity=json.load(archive.extractfile('runtime-manifest.json'))
+        cpu=archive.extractfile('gow3port/arm64/lib/libgow3cpu.so').read()
+        if identity.get('cpu_backend') == 'arm64-aot-only' or b'Guest CPU: ahead-of-time units only' in cpu:
+            raise ValueError('G57 runtime must contain the FEX/JIT CPU backend, not native-only AOT')
+    return data
+
+
+def verify_inputs(snap, mali, g57=None):
     pin(snap, SNAP)
     pin(mali, MALI)
     with zipfile.ZipFile(snap) as a, zipfile.ZipFile(mali) as b:
@@ -130,10 +144,12 @@ def verify_inputs(snap, mali):
                     raise ValueError('JNI presenter does not match its native runtime')
         if a.read(LIB+'libbbrecomp.so') != b.read(LIB+'libbbrecomp.so'):
             raise ValueError('Shared packaged compiler differs')
-    print('Both SHA-pinned native-only inputs verified, shared ARM64 ABI/compiler unchanged')
+    if g57 is not None:
+        fex_runtime(g57)
+    print('Pinned native-only inputs verified; optional G57 FEX runtime is independently validated')
 
-def stage(snap,mali):
-    verify_inputs(snap,mali)
+def stage(snap,mali,g57=None):
+    verify_inputs(snap,mali,g57)
     assets=ROOT/'out/android-release/assets'
     jni=ROOT/'out/bionic/apk-jni/arm64-v8a'
     assets.mkdir(parents=True,exist_ok=True)
@@ -179,12 +195,39 @@ def stage(snap,mali):
         (jni/'libbbrecomp.so').write_bytes(a.read(LIB+'libbbrecomp.so'))
         for n in ('libgow3present.so','libgow3present_mali.so'):
             (jni/n).write_bytes((PRESENT_DIR/n).read_bytes())
-    print('Staged Snapdragon 2010837 and Mali R30 with only FPS scripts and their respective presenters updated')
+    if g57 is not None:
+        original=fex_runtime(g57)
+        data=stage_runtime(original,'snapdragon')
+        verify_runtime(original,data,'snapdragon')
+        (assets/'runtime.g57.payload').write_bytes(data)
+        (assets/'runtime.g57.sha256').write_text(digest(data)+'\\n')
+        validate_payload(data,digest(data),native_only=False,application_id='com.gow3.android.bionic')
+        with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:
+            if archive.extractfile(PRESENT_MEMBER).read()!=(PRESENT_DIR/'libgow3present.so').read_bytes():
+                raise ValueError('G57 FEX runtime presenter does not match the shared JNI presenter')
+        notices=[]
+        with tarfile.open(fileobj=io.BytesIO(original),mode='r:gz') as archive:
+            for member in archive:
+                prefix='gow3port/licenses/'
+                if not member.isfile() or not member.name.startswith(prefix):
+                    continue
+                relative=Path(member.name[len(prefix):])
+                if relative.is_absolute() or '..' in relative.parts:
+                    raise ValueError('Invalid G57 license path')
+                name=Path('release-notices')/'g57'/relative
+                target=assets/name
+                target.parent.mkdir(parents=True,exist_ok=True)
+                target.write_bytes(archive.extractfile(member).read())
+                notices.append(name.as_posix())
+        index=assets/'release-notices/index.txt'
+        previous=index.read_text(encoding='utf-8').splitlines()
+        index.write_text('\\n'.join(sorted(set(previous+notices)))+'\\n',encoding='utf-8')
+    print('Staged Snapdragon, Mali R30 and optional Mali-G57 FEX runtime payloads')
 
-def verify(snap,mali,release):
-    verify_inputs(snap,mali)
+def verify(snap,mali,release,g57=None):
+    verify_inputs(snap,mali,g57)
     with zipfile.ZipFile(snap) as a, zipfile.ZipFile(mali) as b, zipfile.ZipFile(release) as c:
-        exceptions={'assets/runtime.payload','assets/runtime.sha256',LIB+'libgow3present.so'}
+        exceptions={'assets/runtime.payload','assets/runtime.sha256',LIB+'libgow3present.so',\n                    'assets/runtime.g57.payload','assets/runtime.g57.sha256'}
         for n in a.namelist():
             if n in exceptions or n.endswith('/') or not n.startswith(('assets/','lib/')) or n.startswith('assets/dexopt/'):
                 continue
@@ -208,12 +251,31 @@ def verify(snap,mali,release):
             if n.startswith('assets/drivers/') and not n.endswith('/'):
                 if b.read(n)!=c.read(n):
                     raise ValueError('Mali driver asset differs: '+n)
+        if g57 is not None:
+            original=fex_runtime(g57)
+            current=c.read('assets/runtime.g57.payload')
+            current_hash=c.read('assets/runtime.g57.sha256').decode().strip()
+            if digest(current)!=current_hash:
+                raise ValueError('G57 runtime payload hash mismatch')
+            verify_runtime(original,current,'snapdragon')
+            validate_payload(current,current_hash,native_only=False,application_id='com.gow3.android.bionic')
+            with tarfile.open(fileobj=io.BytesIO(current),mode='r:gz') as archive:
+                if archive.extractfile(PRESENT_MEMBER).read()!=c.read(LIB+'libgow3present.so'):
+                    raise ValueError('G57 payload/JNI presenter mismatch')
         expected_notices={}
         for label,source in (('snapdragon',a),('mali',b)):
             with tarfile.open(fileobj=io.BytesIO(source.read('assets/runtime.payload')),mode='r:gz') as archive:
                 for member in archive:
                     if member.isfile() and member.name.startswith('gow3port/licenses/'):
                         name='release-notices/'+label+'/'+member.name[len('gow3port/licenses/'):]
+                        expected_notices[name]=archive.extractfile(member).read()
+        if g57 is not None:
+            with zipfile.ZipFile(g57) as source:
+                original=fex_runtime(g57)
+            with tarfile.open(fileobj=io.BytesIO(original),mode='r:gz') as archive:
+                for member in archive:
+                    if member.isfile() and member.name.startswith('gow3port/licenses/'):
+                        name='release-notices/g57/'+member.name[len('gow3port/licenses/'):]
                         expected_notices[name]=archive.extractfile(member).read()
         actual_notices=c.read('assets/release-notices/index.txt').decode('utf-8').splitlines()
         if sorted(expected_notices)!=actual_notices:
@@ -225,7 +287,7 @@ def verify(snap,mali,release):
             raise ValueError('Duplicate APK entries')
         if any(n.startswith('lib/') and 'fex' in Path(n).name.lower() for n in c.namelist()):
             raise ValueError('Unexpected FEX JNI library')
-    print('RELEASE_VERIFIED: original CPU/GPU/probe/compiler/drivers unchanged; only FPS policy and matching presenters differ')
+    print('RELEASE_VERIFIED: Snapdragon/Mali AOT runtimes preserved; optional G57 FEX runtime and matching presenter verified')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
@@ -233,7 +295,8 @@ if __name__=='__main__':
     p.add_argument('snap',type=Path)
     p.add_argument('mali',type=Path)
     p.add_argument('release',type=Path,nargs='?')
+    p.add_argument('--g57',type=Path,help='FEX/JIT Bionic APK used to stage the Mali-G57 runtime')
     args=p.parse_args()
-    if args.mode=='stage': stage(args.snap,args.mali)
-    elif args.release is not None: verify(args.snap,args.mali,args.release)
+    if args.mode=='stage': stage(args.snap,args.mali,args.g57)
+    elif args.release is not None: verify(args.snap,args.mali,args.release,args.g57)
     else: p.error('verify requires release APK')
