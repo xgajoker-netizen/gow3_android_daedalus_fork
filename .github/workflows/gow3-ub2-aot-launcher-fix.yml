@@ -42,6 +42,9 @@ jobs:
           python3 -m unittest discover -s tests -p test_ub2_native_only.py
           python3 -m unittest discover -s tests -p test_ub2_regional_patches.py
           python3 -m unittest discover -s tests -p test_ub2_performance_ui.py
+          python3 -m unittest discover -s tests -p test_bionic_g57_fex.py
+          python3 -m unittest discover -s tests -p test_android_runtime_install.py
+          python3 -m unittest discover -s tests -p test_android_fex_noexec_regression.py
           javac -d /tmp/gow3-progress android-launcher/app/src/main/java/ro/cobrabm/fexdroid/Arm64Progress.java tests/Arm64ProgressTest.java
           java -cp /tmp/gow3-progress Arm64ProgressTest
       - name: Compile matching Snapdragon and Mali presentation bridges
