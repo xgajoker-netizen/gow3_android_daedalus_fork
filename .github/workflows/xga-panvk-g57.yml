@@ -21,6 +21,8 @@ jobs:
       - name: Apply validated Mali-G57 JM reliability fixes
         working-directory: mali-panvk
         run: |
+          git config user.name "XGA PanVK Build"
+          git config user.email "xga-panvk-build@users.noreply.github.com"
           git fetch --no-tags https://github.com/mci-codex/mali-panvk.git 4a3889ec593ae3ac53a47dc217987bd3f0aed4e2
           git cherry-pick f0c61267aaaf1facf50a6e08d726a502730d2e38
           git cherry-pick a4fc426fdc8cf0d2ab4b5be23b5b5588d1d526c7
