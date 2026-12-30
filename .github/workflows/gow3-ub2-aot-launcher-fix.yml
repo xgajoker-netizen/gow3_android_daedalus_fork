@@ -58,7 +58,7 @@ jobs:
             "$llvm/llvm-strip" --strip-unneeded "$lib"
             "$llvm/llvm-nm" -D "$lib" | grep -F Java_ro_cobrabm_fexdroid_Gow3Present_nativeSetFramePacing
           done
-      - name: Recover pinned Snapdragon bridge and G57 FEX runtime
+      - name: Recover dedicated G57 FEX runtime
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
