@@ -114,6 +114,17 @@ public final class RuntimeInstaller {
 
     }
 
+    private static void validateG57Runtime(File root) throws Exception {
+        validateRuntime(root,false);
+        String identity = new String(Files.readAllBytes(path(root,"runtime-manifest.json").toPath()),
+                StandardCharsets.UTF_8);
+        byte[] cpu = Files.readAllBytes(path(root,"gow3port/arm64/lib/libgow3cpu.so").toPath());
+        String cpuIdentity = new String(cpu,StandardCharsets.ISO_8859_1);
+        if (identity.contains("\\"cpu_backend\\": \\"arm64-aot-only\\"") ||
+                cpuIdentity.contains("Guest CPU: ahead-of-time units only"))
+            throw new IllegalStateException("Mali-G57 runtime must use FEX/JIT, not native-only AOT");
+    }
+
     private static void renameRequired(File source, File target, String label) throws Exception {
         if (!source.exists()) return;
         if (!source.renameTo(target)) throw new IllegalStateException("Cannot stage old " + label);
@@ -242,7 +253,10 @@ public final class RuntimeInstaller {
         } catch (java.io.FileNotFoundException missing) {
             if (g57) throw new IllegalStateException("Mali-G57 FEX runtime is missing",missing);
             if (mali) throw new IllegalStateException("Mali R30 runtime is missing",missing);
-            try { validateRuntime(files,false); completeConfig(files); return false; }
+            try {
+                if (g57) validateG57Runtime(files); else validateRuntime(files,false);
+                completeConfig(files); return false;
+            }
             catch (Exception incomplete) {
                 throw new IllegalStateException("This APK does not contain a complete runtime", missing);
             }
@@ -250,7 +264,10 @@ public final class RuntimeInstaller {
         if (!expected.matches("[0-9a-f]{64}")) throw new IllegalStateException("Invalid runtime digest");
         File marker = new File(files, ".runtime.sha256");
         if (marker.isFile() && expected.equals(new String(Files.readAllBytes(marker.toPath()), StandardCharsets.US_ASCII).trim())) {
-            try { validateRuntime(files,mali); completeConfig(files); return false; }
+            try {
+                if (g57) validateG57Runtime(files); else validateRuntime(files,mali);
+                completeConfig(files); return false;
+            }
             catch (Exception ignored) { /* stale marker: reinstall from the signed asset */ }
         }
 
@@ -277,7 +294,7 @@ public final class RuntimeInstaller {
             if (tar.waitFor() != 0)
                 throw new IllegalStateException("Runtime extraction failed: " +
                         new String(log, 0, Math.min(log.length, 2048), StandardCharsets.UTF_8));
-            validateRuntime(stage,mali);
+            if (g57) validateG57Runtime(stage); else validateRuntime(stage,mali);
             preserveUserData(files, stage);
             completeConfig(stage);
             promote(files, stage, expected);
