@@ -41,76 +41,82 @@ jobs:
           p = Path("src/panfrost/compiler/bifrost/bi_ra.c")
           s = p.read_text()
 
-          old = """   BITSET_WORD *skip = BITSET_CALLOC(first_reg);
-   bi_index *rename = calloc(first_reg, sizeof(*rename));"""
-          new = """   BITSET_WORD *skip = BITSET_CALLOC(first_reg);
-   BITSET_WORD *feeds_fixed = BITSET_CALLOC(first_reg);
-   bi_index *rename = calloc(first_reg, sizeof(*rename));"""
+          old = "   BITSET_WORD *skip = BITSET_CALLOC(first_reg);\n   bi_index *rename = calloc(first_reg, sizeof(*rename));"
+          new = "   BITSET_WORD *skip = BITSET_CALLOC(first_reg);\n   BITSET_WORD *feeds_fixed = BITSET_CALLOC(first_reg);\n   bi_index *rename = calloc(first_reg, sizeof(*rename));"
           assert s.count(old) == 1, "unexpected allocation context"
           s = s.replace(old, new)
 
-          old = """      const bool fixed = I->op == BI_OPCODE_BLEND || I->op == BI_OPCODE_ATEST ||
-                         I->op == BI_OPCODE_ZS_EMIT || I->op == BI_OPCODE_PHI ||
-                         I->op == BI_OPCODE_SPLIT_I32 ||
-                         I->op == BI_OPCODE_COLLECT_I32 || bi_is_tied(I);
-
-      bi_foreach_dest(I, d) {"""
-          new = """      const bool fixed = I->op == BI_OPCODE_BLEND || I->op == BI_OPCODE_ATEST ||
-                         I->op == BI_OPCODE_ZS_EMIT || I->op == BI_OPCODE_PHI ||
-                         I->op == BI_OPCODE_SPLIT_I32 ||
-                         I->op == BI_OPCODE_COLLECT_I32 || bi_is_tied(I);
-      const bool fixed_consumer = I->op == BI_OPCODE_BLEND ||
-                                  I->op == BI_OPCODE_ATEST ||
-                                  I->op == BI_OPCODE_ZS_EMIT ||
-                                  bi_is_tied(I);
-
-      bi_foreach_dest(I, d) {"""
+          old = (
+              "      const bool fixed = I->op == BI_OPCODE_BLEND || I->op == BI_OPCODE_ATEST ||\n"
+              "                         I->op == BI_OPCODE_ZS_EMIT || I->op == BI_OPCODE_PHI ||\n"
+              "                         I->op == BI_OPCODE_SPLIT_I32 ||\n"
+              "                         I->op == BI_OPCODE_COLLECT_I32 || bi_is_tied(I);\n"
+              "\n"
+              "      bi_foreach_dest(I, d) {"
+          )
+          new = (
+              "      const bool fixed = I->op == BI_OPCODE_BLEND || I->op == BI_OPCODE_ATEST ||\n"
+              "                         I->op == BI_OPCODE_ZS_EMIT || I->op == BI_OPCODE_PHI ||\n"
+              "                         I->op == BI_OPCODE_SPLIT_I32 ||\n"
+              "                         I->op == BI_OPCODE_COLLECT_I32 || bi_is_tied(I);\n"
+              "      const bool fixed_consumer = I->op == BI_OPCODE_BLEND ||\n"
+              "                                  I->op == BI_OPCODE_ATEST ||\n"
+              "                                  I->op == BI_OPCODE_ZS_EMIT ||\n"
+              "                                  bi_is_tied(I);\n"
+              "\n"
+              "      bi_foreach_dest(I, d) {"
+          )
           assert s.count(old) == 1, "unexpected fixed-instruction context"
           s = s.replace(old, new)
 
-          old = """      if (fixed && I->op != BI_OPCODE_COLLECT_I32) {
-         bi_foreach_ssa_src(I, s) {
-            if (I->src[s].value < first_reg)
-               BITSET_SET(skip, I->src[s].value);
-         }
-      }
-   }
-
-   bi_foreach_instr_global(ctx, I) {"""
-          new = """      if (fixed && I->op != BI_OPCODE_COLLECT_I32) {
-         bi_foreach_ssa_src(I, s) {
-            if (I->src[s].value < first_reg)
-               BITSET_SET(skip, I->src[s].value);
-         }
-      }
-
-      if (fixed_consumer) {
-         bi_foreach_ssa_src(I, s) {
-            if (I->src[s].value < first_reg)
-               BITSET_SET(feeds_fixed, I->src[s].value);
-         }
-      }
-   }
-
-   bi_foreach_instr_global(ctx, I) {"""
+          old = (
+              "      if (fixed && I->op != BI_OPCODE_COLLECT_I32) {\n"
+              "         bi_foreach_ssa_src(I, s) {\n"
+              "            if (I->src[s].value < first_reg)\n"
+              "               BITSET_SET(skip, I->src[s].value);\n"
+              "         }\n"
+              "      }\n"
+              "   }\n"
+              "\n"
+              "   bi_foreach_instr_global(ctx, I) {"
+          )
+          new = (
+              "      if (fixed && I->op != BI_OPCODE_COLLECT_I32) {\n"
+              "         bi_foreach_ssa_src(I, s) {\n"
+              "            if (I->src[s].value < first_reg)\n"
+              "               BITSET_SET(skip, I->src[s].value);\n"
+              "         }\n"
+              "      }\n"
+              "\n"
+              "      if (fixed_consumer) {\n"
+              "         bi_foreach_ssa_src(I, s) {\n"
+              "            if (I->src[s].value < first_reg)\n"
+              "               BITSET_SET(feeds_fixed, I->src[s].value);\n"
+              "         }\n"
+              "      }\n"
+              "   }\n"
+              "\n"
+              "   bi_foreach_instr_global(ctx, I) {"
+          )
           assert s.count(old) == 1, "unexpected fixed-consumer insertion point"
           s = s.replace(old, new)
 
-          old = """      if (I->op != BI_OPCODE_COLLECT_I32 || I->nr_srcs < 2 ||
-          I->dest[0].value >= first_reg || I->dest[0].memory ||
-          BITSET_TEST(pinned, I->dest[0].value))"""
-          new = """      if (I->op != BI_OPCODE_COLLECT_I32 || I->nr_srcs < 2 ||
-          I->dest[0].value >= first_reg || I->dest[0].memory ||
-          BITSET_TEST(pinned, I->dest[0].value) ||
-          BITSET_TEST(feeds_fixed, I->dest[0].value))"""
+          old = (
+              "      if (I->op != BI_OPCODE_COLLECT_I32 || I->nr_srcs < 2 ||\n"
+              "          I->dest[0].value >= first_reg || I->dest[0].memory ||\n"
+              "          BITSET_TEST(pinned, I->dest[0].value))"
+          )
+          new = (
+              "      if (I->op != BI_OPCODE_COLLECT_I32 || I->nr_srcs < 2 ||\n"
+              "          I->dest[0].value >= first_reg || I->dest[0].memory ||\n"
+              "          BITSET_TEST(pinned, I->dest[0].value) ||\n"
+              "          BITSET_TEST(feeds_fixed, I->dest[0].value))"
+          )
           assert s.count(old) == 1, "unexpected collect guard context"
           s = s.replace(old, new)
 
-          old = """   free(rename);
-   free(pinned);"""
-          new = """   free(rename);
-   free(feeds_fixed);
-   free(pinned);"""
+          old = "   free(rename);\n   free(pinned);"
+          new = "   free(rename);\n   free(feeds_fixed);\n   free(pinned);"
           assert s.count(old) == 1, "unexpected cleanup context"
           s = s.replace(old, new)
 
