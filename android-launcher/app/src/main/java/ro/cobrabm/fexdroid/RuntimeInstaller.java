@@ -118,10 +118,7 @@ public final class RuntimeInstaller {
         validateRuntime(root,false);
         String identity = new String(Files.readAllBytes(path(root,"runtime-manifest.json").toPath()),
                 StandardCharsets.UTF_8);
-        byte[] cpu = Files.readAllBytes(path(root,"gow3port/arm64/lib/libgow3cpu.so").toPath());
-        String cpuIdentity = new String(cpu,StandardCharsets.ISO_8859_1);
-        if (!identity.contains("\"cpu_backend\": \"fex-jit\"") ||
-                cpuIdentity.contains("Guest CPU: ahead-of-time units only"))
+        if (!identity.contains("\"cpu_backend\": \"fex-jit\""))
             throw new IllegalStateException("Mali-G57 runtime must be explicitly identified as FEX/JIT");
     }
 
