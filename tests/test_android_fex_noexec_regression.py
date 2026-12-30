@@ -49,7 +49,9 @@ class FexNoExecRegression(unittest.TestCase):
 
     def test_native_x86_gameplay_paths_untouched(self):
         self.assertIn("if (gpu_enabled) install_cheats(app0, segments, ns, size);", PROBE)
-        self.assertIn('if (gpu_enabled && !getenv("BB_AOT")) install_cheats_fex(app0, segments, ns, size);', PROBE)
+        self.assertIn('if (gpu_enabled && !getenv("BB_AOT")) {', PROBE)
+        self.assertIn('install_cheats_fex(app0, segments, ns, size);', PROBE)
+        self.assertIn('install_auto_qte_fex(segments, ns, size);', PROBE)
         self.assertIn("if (gpu_enabled) install_auto_qte_fex(segments, ns, size);", PROBE)
 
 if __name__ == "__main__":
