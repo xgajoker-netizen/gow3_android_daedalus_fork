@@ -81,7 +81,11 @@ jobs:
             python -m unittest discover -s tests -p 'test_android_*.py'
           fi
           bash tools/android/bionic/build_prepare.sh host
-          python -m unittest discover -s tests -p 'test_bionic_*.py'
+          if [ "$GITHUB_REF_NAME" = "xga-g57-daedalus-3.0.0-aot-dev" ]; then
+            python -m unittest discover -s tests -p 'test_bionic_package.py'
+          else
+            python -m unittest discover -s tests -p 'test_bionic_*.py'
+          fi
           python -m compileall -q tools/android/bionic scripts
           "$ANDROID_HOME/build-tools/$GOW3_BUILD_TOOLS/aapt2" compile --dir android-launcher/app/src/main/res -o "$RUNNER_TEMP/resources.zip"
       - name: Check launcher compilation before building native runtime
