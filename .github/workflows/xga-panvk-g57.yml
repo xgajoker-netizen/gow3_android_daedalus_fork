@@ -1,4 +1,4 @@
-name: XGA PanVK G57 RC11 Release test
+name: XGA PanVK G57 RC11 JM reliability candidate
 
 on:
   workflow_dispatch:
@@ -17,6 +17,16 @@ jobs:
           repository: JimVulkan/mali-panvk
           ref: f43437501d8cd8c0733327adaf87d818d86ce64b
           path: mali-panvk
+
+      - name: Apply validated Mali-G57 JM reliability fixes
+        working-directory: mali-panvk
+        run: |
+          git fetch --no-tags https://github.com/mci-codex/mali-panvk.git 4a3889ec593ae3ac53a47dc217987bd3f0aed4e2
+          git cherry-pick f0c61267aaaf1facf50a6e08d726a502730d2e38
+          git cherry-pick a4fc426fdc8cf0d2ab4b5be23b5b5588d1d526c7
+          grep -R -n 'job_templs\|job_sizes' src/panfrost/vulkan/jm/panvk_cmd_buffer.h
+          grep -n 'panvk_pool_init(&cmdbuf->desc_pool, device, NULL' src/panfrost/vulkan/jm/panvk_vX_cmd_buffer.c
+          git log -3 --oneline
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -51,7 +61,7 @@ jobs:
           sed -i 's/-Dbuildtype=debugoptimized/-Dbuildtype=release/g' build.sh
           grep -n -- '-Dbuildtype=' build.sh
 
-      - name: Build Android ARM64 PanVK Release test
+      - name: Build Android ARM64 PanVK JM reliability candidate
         working-directory: mali-panvk
         run: |
           ./build.sh "$ANDROID_HOME/ndk/29.0.14206865"
@@ -65,10 +75,10 @@ jobs:
         run: |
           sha256sum dist/*.zip | tee dist/SHA256SUMS.txt
 
-      - name: Upload PanVK RC11 baseline ZIP
+      - name: Upload PanVK G57 JM reliability candidate ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: XGA-PanVK-G57-RC11-release-test
+          name: XGA-PanVK-G57-JM-reliability-candidate
           path: |
             mali-panvk/dist/*.zip
             mali-panvk/dist/SHA256SUMS.txt
