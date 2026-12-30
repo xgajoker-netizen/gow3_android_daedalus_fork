@@ -387,7 +387,7 @@ final class SettingsDialog {
         }
         TextView restartNote=new TextView(activity); restartNote.setTextSize(13); restartNote.setAlpha(0.7f);
         restartNote.setText(UiText.get(activity,
-            "Apply restarts the game. Cheats are enabled only when every code signature matches your game build."));
+            "Apply restarts the game. Each cheat activates only if its own code signature matches your game build."));
         restartNote.setPadding(0,dp(8),0,0);
         box.addView(restartNote);
         ScrollView scroll=new ScrollView(activity); scroll.addView(box);
