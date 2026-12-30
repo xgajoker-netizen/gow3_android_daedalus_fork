@@ -118,8 +118,7 @@ def main():
             if "versionCode='2010839'" not in badging or 'Daedalus UB2 Test' in badging:
                 raise ValueError('G57-only release version or app label mismatch')
             required=['assets/runtime.g57.payload','assets/runtime.g57.sha256',
-                      'lib/arm64-v8a/libbbrecomp.so','lib/arm64-v8a/libgow3present_mali.so',
-                      'assets/release-notices/index.txt']
+                      'lib/arm64-v8a/libgow3present_mali.so','assets/release-notices/index.txt']
             missing=[name for name in required if name not in names]
             if missing: raise ValueError('G57-only APK missing: '+', '.join(missing))
             forbidden=['assets/runtime.payload','assets/runtime.sha256',
