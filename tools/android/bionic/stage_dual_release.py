@@ -323,7 +323,7 @@ def stage_g57_only(snap,g57):
     assets.mkdir(parents=True,exist_ok=True)
     jni.mkdir(parents=True,exist_ok=True)
     write(assets/'runtime.g57.payload',data)
-    write(assets/'runtime.g57.sha256',digest(data)+'\\n')
+    write(assets/'runtime.g57.sha256',digest(data)+'\n')
     with zipfile.ZipFile(snap) as archive:
         write(jni/'libbbrecomp.so',archive.read('lib/arm64-v8a/libbbrecomp.so'))
     for name in ('libgow3present.so','libgow3present_mali.so'):
@@ -336,7 +336,7 @@ def stage_g57_only(snap,g57):
                 notices[name]=archive.extractfile(member).read()
     for name,content in notices.items():
         write(assets/name,content)
-    write(assets/'release-notices/index.txt','\\n'.join(sorted(notices))+'\\n')
+    write(assets/'release-notices/index.txt','\n'.join(sorted(notices))+'\n')
     print('G57_ONLY_STAGED: FEX/JIT runtime, verified FEX cheat installer, ARM64 bridges and notices')
 
 
