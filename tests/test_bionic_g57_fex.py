@@ -1,0 +1,63 @@
+import pathlib
+import subprocess
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+class MaliG57FexCheatPathTest(unittest.TestCase):
+    def read(self, relative):
+        return (ROOT / relative).read_text(encoding="utf-8")
+
+    def test_runner_has_separate_fex_and_aot_paths(self):
+        runner = self.read("tools/android/bionic/run-bionic.sh")
+        self.assertIn('cpu_backend=${GOW3_CPU_BACKEND:-aot}', runner)
+        self.assertIn('if [ "$cpu_backend" = fex ]; then', runner)
+        fex_start = runner.index('if [ "$cpu_backend" = fex ]; then')
+        fex_end = runner.index('\nelse\n', fex_start)
+        fex = runner[fex_start:fex_end]
+        self.assertIn('unset BB_AOT BB_AOT_MISS_LOG', fex)
+        self.assertIn('set -- "$out/boot-linked.bin" --patches "$out/patches.bin"', fex)
+        self.assertIn('AOT compilation skipped', fex)
+        self.assertIn('export BB_AOT="$aot/libgow3aot.so"', runner)
+
+    def test_g57_is_detected_as_job_manager_and_selects_fex(self):
+        manager = self.read(
+            "android-launcher/app/src/main/java/ro/cobrabm/fexdroid/GpuDriverManager.java"
+        )
+        activity = self.read(
+            "android-launcher/app/src/main/java/ro/cobrabm/fexdroid/GameActivity.java"
+        )
+        self.assertIn("isG57JobManager()", manager)
+        self.assertIn('Mali[- ]G57', manager)
+        self.assertIn('if (GpuDriverManager.isG57JobManager())', activity)
+        self.assertIn('env.put("GOW3_CPU_BACKEND","fex")', activity)
+
+    def test_fex_cheat_installer_is_reached_only_without_aot(self):
+        probe = self.read("src/probe.c")
+        self.assertIn("install_cheats_fex(app0, segments, ns, size)", probe)
+        self.assertIn('if (gpu_enabled && !getenv("BB_AOT"))', probe)
+        fex_cpu = self.read("cpu/guest_cpu_fex.cpp")
+        self.assertIn("int guest_cpu_hook(", fex_cpu)
+        self.assertIn("hooks[i].hook(&regs)", fex_cpu)
+
+    def test_requested_cheat_flags_are_wired_to_launcher(self):
+        settings = self.read(
+            "android-launcher/app/src/main/java/ro/cobrabm/fexdroid/SettingsDialog.java"
+        )
+        activity = self.read(
+            "android-launcher/app/src/main/java/ro/cobrabm/fexdroid/GameActivity.java"
+        )
+        for key in ("cheat_health", "cheat_magic", "cheat_orbs"):
+            self.assertIn(key, settings)
+            self.assertIn(key, activity)
+        self.assertIn("showCheats()", settings)
+        self.assertIn("showCheats()", activity)
+
+    def test_runner_shell_syntax(self):
+        runner = ROOT / "tools/android/bionic/run-bionic.sh"
+        subprocess.run(["bash", "-n", str(runner)], check=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
