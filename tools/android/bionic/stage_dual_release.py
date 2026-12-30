@@ -301,14 +301,100 @@ def verify(snap,mali,release,g57=None):
             raise ValueError('Unexpected FEX JNI library')
     print('RELEASE_VERIFIED: Snapdragon/Mali AOT runtimes preserved; optional G57 FEX runtime and matching presenter verified')
 
+def verify_g57_inputs(snap,g57):
+    pin(snap,SNAP)
+    fex_runtime(g57)
+    with zipfile.ZipFile(snap) as archive:
+        member='lib/arm64-v8a/libbbrecomp.so'
+        if member not in archive.namelist():
+            raise ValueError('Pinned Snapdragon artifact is missing '+member)
+        if not archive.read(member):
+            raise ValueError('Pinned Snapdragon AOT bridge is empty')
+    print('G57_INPUTS_VERIFIED: pinned Snapdragon ARM64 bridge and FEX/JIT runtime')
+
+
+def stage_g57_only(snap,g57):
+    verify_g57_inputs(snap,g57)
+    original=fex_runtime(g57)
+    data=stage_runtime(original,'snapdragon')
+    verify_runtime(original,data,'snapdragon')
+    assets=OUT/'assets'
+    jni=OUT/'jniLibs/arm64-v8a'
+    assets.mkdir(parents=True,exist_ok=True)
+    jni.mkdir(parents=True,exist_ok=True)
+    write(assets/'runtime.g57.payload',data)
+    write(assets/'runtime.g57.sha256',digest(data)+'\\n')
+    with zipfile.ZipFile(snap) as archive:
+        write(jni/'libbbrecomp.so',archive.read('lib/arm64-v8a/libbbrecomp.so'))
+    for name in ('libgow3present.so','libgow3present_mali.so'):
+        write(jni/name,(PRESENT_DIR/name).read_bytes())
+    with tarfile.open(fileobj=io.BytesIO(original),mode='r:gz') as archive:
+        notices={}
+        for member in archive:
+            if member.isfile() and member.name.startswith('gow3port/licenses/'):
+                name='release-notices/g57/'+member.name[len('gow3port/licenses/'):]
+                notices[name]=archive.extractfile(member).read()
+    for name,content in notices.items():
+        write(assets/name,content)
+    write(assets/'release-notices/index.txt','\\n'.join(sorted(notices))+'\\n')
+    print('G57_ONLY_STAGED: FEX/JIT runtime, verified FEX cheat installer, ARM64 bridges and notices')
+
+
+def verify_g57_only(snap,g57,release):
+    verify_g57_inputs(snap,g57)
+    original=fex_runtime(g57)
+    expected=stage_runtime(original,'snapdragon')
+    verify_runtime(original,expected,'snapdragon')
+    with zipfile.ZipFile(snap) as archive:
+        snap_bridge=archive.read('lib/arm64-v8a/libbbrecomp.so')
+    with zipfile.ZipFile(release) as apk:
+        names=set(apk.namelist())
+        required=('assets/runtime.g57.payload','assets/runtime.g57.sha256',
+                  'lib/arm64-v8a/libbbrecomp.so','lib/arm64-v8a/libgow3present.so',
+                  'lib/arm64-v8a/libgow3present_mali.so','assets/release-notices/index.txt')
+        for name in required:
+            if name not in names: raise ValueError('G57-only APK is missing '+name)
+        forbidden=('assets/runtime.payload','assets/runtime.sha256',
+                   'assets/runtime.mali.payload','assets/runtime.mali.sha256')
+        for name in forbidden:
+            if name in names: raise ValueError('G57-only APK unexpectedly contains '+name)
+        current=apk.read('assets/runtime.g57.payload')
+        current_hash=apk.read('assets/runtime.g57.sha256').decode().strip()
+        if digest(current)!=current_hash: raise ValueError('G57 runtime payload hash mismatch')
+        if current!=expected: raise ValueError('G57 runtime payload differs from verified staged payload')
+        if apk.read('lib/arm64-v8a/libbbrecomp.so')!=snap_bridge:
+            raise ValueError('Snapdragon ARM64 bridge differs from pinned artifact')
+        for name in ('libgow3present.so','libgow3present_mali.so'):
+            if apk.read('lib/arm64-v8a/'+name)!=(PRESENT_DIR/name).read_bytes():
+                raise ValueError(name+' differs from freshly built presenter')
+        expected_notices={}
+        with tarfile.open(fileobj=io.BytesIO(original),mode='r:gz') as archive:
+            for member in archive:
+                if member.isfile() and member.name.startswith('gow3port/licenses/'):
+                    name='release-notices/g57/'+member.name[len('gow3port/licenses/'):]
+                    expected_notices[name]=archive.extractfile(member).read()
+        index=apk.read('assets/release-notices/index.txt').decode('utf-8').splitlines()
+        if sorted(expected_notices)!=index: raise ValueError('G57 release notices index differs')
+        for name,content in expected_notices.items():
+            if apk.read('assets/'+name)!=content: raise ValueError('G57 license notice changed: '+name)
+        if len(apk.namelist())!=len(set(apk.namelist())):
+            raise ValueError('Duplicate APK entries')
+    print('G57_ONLY_VERIFIED: only Mali-G57 FEX/JIT runtime is packaged; presenters, bridge, hashes and notices match')
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('mode',choices=('stage','verify'))
+    p.add_argument('mode',choices=('stage','verify','verify-g57-inputs','stage-g57-only','verify-g57-only'))
     p.add_argument('snap',type=Path)
-    p.add_argument('mali',type=Path)
+    p.add_argument('mali_or_g57',type=Path)
     p.add_argument('release',type=Path,nargs='?')
     p.add_argument('--g57',type=Path,help='FEX/JIT Bionic APK used to stage the Mali-G57 runtime')
     args=p.parse_args()
-    if args.mode=='stage': stage(args.snap,args.mali,args.g57)
-    elif args.release is not None: verify(args.snap,args.mali,args.release,args.g57)
+    if args.mode=='verify-g57-inputs': verify_g57_inputs(args.snap,args.mali_or_g57)
+    elif args.mode=='stage-g57-only': stage_g57_only(args.snap,args.mali_or_g57)
+    elif args.mode=='verify-g57-only':
+        if args.release is None: p.error('verify-g57-only requires release APK')
+        verify_g57_only(args.snap,args.mali_or_g57,args.release)
+    elif args.mode=='stage': stage(args.snap,args.mali_or_g57,args.g57)
+    elif args.release is not None: verify(args.snap,args.mali_or_g57,args.release,args.g57)
     else: p.error('verify requires release APK')
