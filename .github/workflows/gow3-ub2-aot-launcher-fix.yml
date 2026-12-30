@@ -1,4 +1,4 @@
-name: God of War III 3.0.0 - Bionic unified release
+name: XGA Daedalus 3.0.0 - Mali-G57 FEX/JIT release
 on:
   push:
     branches: [fix/gow3-ub2-aot-compile-entry, xga-g57-daedalus-3.0.0-aot-dev]
@@ -76,7 +76,7 @@ jobs:
           echo "GOW3_G57_FEX_APK=$fex_apk" >> "$GITHUB_ENV"
           python3 tools/android/bionic/stage_dual_release.py verify-g57-inputs "$fex_apk"
           python3 tools/android/bionic/stage_dual_release.py stage-g57-only "$fex_apk"
-      - name: Assemble release 3.0.0 Bionic (same upgrade package)
+      - name: Assemble XGA Mali-G57 release APK
         run: |
           set -euo pipefail
           bash android-launcher/gradlew -p android-launcher :app:assembleRelease -Pgow3Bionic=true -Pgow3BionicUboTest=true --no-daemon --max-workers=2
