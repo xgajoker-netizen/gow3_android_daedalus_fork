@@ -24,6 +24,7 @@
 3. The x86-64 native installer writes x86 E9 trampolines and is not valid for Android ARM64 AOT code.
 4. `src/cheat_hook.h` contains fixed CUSA01623 01.02 hook data. Those offsets/signatures must not be reused for CUSA01715 without independent byte-level validation.
 5. Existing tests exercise the x86/FEX trampoline logic, not a native ARM64 AOT patch path.
+6. GoldHEN's `CUSA01715_01.02.json` confirms the requested health, magic, and red-orb patch sites and original instruction bytes for the user's game revision. The runtime still uses unique multi-instruction signature scans and exact original-byte checks before installing any FEX hook; offsets alone are never trusted. Reference: https://github.com/GoldHEN/GoldHEN_Cheat_Repository/blob/main/json/CUSA01715_01.02.json
 6. No cheat is considered working until the exact CUSA01715 executable has validated hook sites and in-game behavior.
 
 ## Development plan
