@@ -221,7 +221,7 @@ def stage(snap,mali,g57=None):
                 notices.append(name.as_posix())
         index=assets/'release-notices/index.txt'
         previous=index.read_text(encoding='utf-8').splitlines()
-        index.write_text('\\n'.join(sorted(set(previous+notices)))+'\\n',encoding='utf-8')
+        index.write_text('\n'.join(sorted(set(previous+notices)))+'\n',encoding='utf-8')
     print('Staged Snapdragon, Mali R30 and optional Mali-G57 FEX runtime payloads')
 
 def verify(snap,mali,release,g57=None):
