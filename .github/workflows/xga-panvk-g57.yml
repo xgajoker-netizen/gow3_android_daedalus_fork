@@ -41,7 +41,8 @@ jobs:
 
       - name: Upgrade Meson
         run: |
-          python -m pip install --upgrade 'meson>=1.4.0' packaging setuptools
+          python -m pip install --upgrade 'meson>=1.4.0' packaging setuptools Mako PyYAML
+          python -c "import mesonbuild, packaging, setuptools, mako, yaml; print('Python build modules OK')"
           meson --version
 
       - name: Build Android ARM64 PanVK
