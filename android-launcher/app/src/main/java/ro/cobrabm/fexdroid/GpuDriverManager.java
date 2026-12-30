@@ -128,6 +128,7 @@ public final class GpuDriverManager {
     }
 
     public static String automaticDescription(Context context) {
+        if (isG57JobManager()) return "Mali-G57 Job Manager: import/select a compatible PanVK driver under Custom";
         if (maliCandidate()) return context.getString(R.string.gpu_driver_panvk);
         if (adrenoCandidate()) return context.getString(R.string.gpu_driver_adreno_auto);
         return context.getString(R.string.gpu_driver_system);
