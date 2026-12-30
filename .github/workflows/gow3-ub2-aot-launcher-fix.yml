@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    if: github.ref == 'refs/heads/fix/gow3-ub2-aot-compile-entry' || (github.ref == 'refs/heads/xga-g57-daedalus-3.0.0-aot-dev' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'g57-release')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
