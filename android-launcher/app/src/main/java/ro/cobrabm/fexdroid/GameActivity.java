@@ -289,19 +289,11 @@ public final class GameActivity extends Activity {
 
         section("Game");
         resume=menuItem("ic_play","Resume game",null,() -> closeDrawer());
-        /* Game settings 与 Cheats 两个入口已隐藏（对应 SettingsDialog.showGame()/showCheats() 也已
-         * 注释掉）：它们写的 ini 键在本仓库的启动链路里没有消费方，作弊更是根本没装 hook——Android
-         * 走 FEXCore JIT，probe.c 的 install_cheats() 被 `#if defined(GUEST_CPU_NATIVE)` 编译掉了。
-         * 留着入口只会让玩家以为改了有用。接通后把下面两段取消注释即可。
-        gameSettingsItem=menuItem("ic_settings","Game settings","",() -> {
-            closeDrawer();
-            new SettingsDialog(this,new File(BASE,"gow3.ini"),this::restartGame).showGame();
-        });
+        // Cheats are active on the G57 FEX path; changes are saved and applied on restart.
         cheatsItem=menuItem("ic_cheats","Cheats","",() -> {
             closeDrawer();
             new SettingsDialog(this,new File(BASE,"gow3.ini"),this::restartGame).showCheats();
         });
-         */
         menuItem("ic_refresh","Restart game","Unsaved progress is lost",() -> new AlertDialog.Builder(this)
             .setTitle(UiText.get(this, "Restart God of War III?")).setMessage(UiText.get(this, "Any unsaved progress will be lost."))
             .setNegativeButton(UiText.get(this, "Cancel"),null).setPositiveButton(UiText.get(this, "Restart"),(dialog,which) -> restartGame()).show());
@@ -502,18 +494,11 @@ public final class GameActivity extends Activity {
 
     private void refreshDrawer() {
         setDetail(displayModeItem,"1".equals(setting("android_fullscreen")) ? "Stretch to fill" : "Centered 16:9");
-        /* gameSettingsItem / cheatsItem 的摘要随上面两个入口一起注释掉了（接回来时一起放开）。
-        java.util.List<String> game=new java.util.ArrayList<>();
-        if (!"0".equals(setting("skip_network_choice"))) game.add("Offline start");
-        if ("1".equals(setting("skip_intro"))) game.add("no intros");
-        if ("1".equals(setting("debug_camera"))) game.add("free camera");
-        if ("1".equals(setting("debug_menu"))) game.add("debug menu");
-        setDetail(gameSettingsItem,game.isEmpty() ? "Online/offline screen shown" : String.join(" · ",game));
         java.util.List<String> cheats=new java.util.ArrayList<>();
         if ("1".equals(setting("cheat_health"))) cheats.add("infinite health");
-        if ("1".equals(setting("cheat_item"))) cheats.add("infinite items");
+        if ("1".equals(setting("cheat_magic"))) cheats.add("infinite magic");
+        if ("1".equals(setting("cheat_orbs"))) cheats.add("infinite red orbs");
         setDetail(cheatsItem,cheats.isEmpty() ? "Off" : String.join(" · ",cheats));
-         */
         // Do not expose any hidden upscaler choice in the in-game drawer.
         String displayResolution=setting("render_resolution");
         if (displayResolution==null || displayResolution.isEmpty()) displayResolution="720p";
@@ -676,6 +661,11 @@ public final class GameActivity extends Activity {
         if (updateDir!=null) env.put("GOW3_PATCH_DIR",updateDir);
         if (bionicRuntime()) {
             GpuDriverManager.configureEnvironment(this,env);
+            if (GpuDriverManager.isG57JobManager()) {
+                // Mali-G57 is Job Manager, not CSF: use the FEX/JIT CPU path so
+                // the verified guest-code cheat hooks remain available.
+                env.put("GOW3_CPU_BACKEND","fex");
+            }
             if ("com.gow3.android.bionic.ub2".equals(getPackageName())) {
                 env.put("GOW3_CPU_AOT","1");
             }
