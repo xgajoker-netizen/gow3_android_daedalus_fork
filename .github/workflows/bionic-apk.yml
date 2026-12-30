@@ -68,6 +68,7 @@ jobs:
       # G57 branch uses the targeted FEX/JIT validation suite before packaging its runtime.
       # The runtime manifest declares cpu_backend=fex-jit for the G57 package slot.
       # Installer refuses any G57 payload that is not explicitly FEX/JIT.
+      # FEX hook regression test verifies cheat hooks are disabled in AOT mode.
       - name: Source and native preparation tests
         run: |
           python -m pip install unicorn==2.1.4
