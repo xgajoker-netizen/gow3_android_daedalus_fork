@@ -41,6 +41,7 @@ jobs:
     env:
       GOW3_JOBS: '2'
       GOW3_BUILD_TOOLS: '36.0.0'
+      GOW3_G57_ONLY: ${{ github.ref == 'refs/heads/xga-g57-daedalus-3.0.0-aot-dev' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -112,6 +113,7 @@ jobs:
         shell: bash -el {0}
         run: bash tools/android/bionic/build_runtime.sh
       - name: Build pinned MIT Bloodframe 2x/3x/4x engine
+        if: github.ref != 'refs/heads/xga-g57-daedalus-3.0.0-aot-dev'
         shell: bash
         run: |
           export GOW3_NDK="$ANDROID_HOME/ndk/29.0.14206865"
