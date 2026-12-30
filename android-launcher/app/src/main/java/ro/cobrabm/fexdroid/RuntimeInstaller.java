@@ -233,12 +233,14 @@ public final class RuntimeInstaller {
     }
 
     public static synchronized boolean ensure(Context context, File files, Consumer<String> status) throws Exception {
+        final boolean g57 = GpuDriverManager.isG57JobManager();
         final boolean mali = GpuDriverManager.useMaliRuntime(context);
-        final String asset = mali ? "runtime.mali" : "runtime";
+        final String asset = g57 ? "runtime.g57" : mali ? "runtime.mali" : "runtime";
         String expected;
         try (InputStream in = context.getAssets().open(asset+".sha256")) {
             expected = new String(readAll(in), StandardCharsets.US_ASCII).trim();
         } catch (java.io.FileNotFoundException missing) {
+            if (g57) throw new IllegalStateException("Mali-G57 FEX runtime is missing",missing);
             if (mali) throw new IllegalStateException("Mali R30 runtime is missing",missing);
             try { validateRuntime(files,false); completeConfig(files); return false; }
             catch (Exception incomplete) {
@@ -279,7 +281,7 @@ public final class RuntimeInstaller {
             preserveUserData(files, stage);
             completeConfig(stage);
             promote(files, stage, expected);
-            android.util.Log.i("GoW3","Selected runtime: "+(mali?"Mali R30":"Snapdragon 2010837"));
+            android.util.Log.i("GoW3","Selected runtime: "+(g57?"Mali-G57 FEX/JIT":mali?"Mali R30":"Snapdragon 2010837"));
             return true;
         } finally {
             archive.delete();
