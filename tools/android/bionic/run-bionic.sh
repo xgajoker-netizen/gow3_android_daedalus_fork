@@ -163,8 +163,12 @@ export GOW3_GSR2_AUTO_PROBE=0
 export GOW3_GSR2_PREFILL_DISPLAY=1
 # Upstream in-process bloodframe is opt-in; settings can update this file live.
 export GOW3_LSFG_STATE_FILE="$base/framegen.state"
-export GOW3_LSFG_LIB="$runtime/lib/libbloodframe.so"
-export GOW3_LSFG_DLL="$base/Lossless.dll"
+if [ "${GOW3_G57_ONLY:-0}" = 1 ]; then
+    unset GOW3_LSFG_LIB GOW3_LSFG_DLL
+else
+    export GOW3_LSFG_LIB="$runtime/lib/libbloodframe.so"
+    export GOW3_LSFG_DLL="$base/Lossless.dll"
+fi
 export GOW3_GAME_DIR="$game"
 # Save dialogs temporarily switch the Android overlay to D-pad/Cross/Circle.
 export GOW3_SAVE_DIALOG_ACTIVE_FILE="$base/save-dialog.active"
