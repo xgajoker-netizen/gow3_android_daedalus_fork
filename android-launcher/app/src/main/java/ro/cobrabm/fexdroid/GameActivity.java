@@ -670,7 +670,8 @@ public final class GameActivity extends Activity {
                 // the verified guest-code cheat hooks remain available.
                 env.put("GOW3_CPU_BACKEND","fex");
             }
-            if ("com.gow3.android.bionic.ub2".equals(getPackageName())) {
+            if ("com.gow3.android.bionic.ub2".equals(getPackageName()) &&
+                    !GpuDriverManager.isG57JobManager()) {
                 env.put("GOW3_CPU_AOT","1");
             }
             env.put("GOW3_SCREEN_W","1280"); env.put("GOW3_SCREEN_H","720");
