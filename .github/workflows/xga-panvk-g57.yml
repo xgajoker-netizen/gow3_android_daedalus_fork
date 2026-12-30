@@ -1,0 +1,66 @@
+name: XGA PanVK G57 RC11 baseline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout JimVulkan PanVK RC11 source
+        uses: actions/checkout@v4
+        with:
+          repository: JimVulkan/mali-panvk
+          ref: f434375
+          path: mali-panvk
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'ndk;29.0.14206865'
+
+      - name: Install Mesa host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget ca-certificates meson ninja-build pkg-config \
+            glslang-tools python3-mako python3-packaging python3-yaml
+          wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+          sudo bash /tmp/llvm.sh 21
+          sudo apt-get update
+          sudo apt-get install -y llvm-21-dev libclang-21-dev clang-21 \
+            libclc-21-dev libllvmspirvlib-21-dev
+
+      - name: Build Android ARM64 PanVK
+        working-directory: mali-panvk
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/29.0.14206865
+        run: |
+          ./build.sh "$ANDROID_NDK_HOME"
+          test -n "$(find dist -maxdepth 1 -type f -name '*.zip' -print -quit)"
+          unzip -l dist/*.zip
+          unzip -Z1 dist/*.zip | grep -q '^libvulkan_panfrost.so$'
+          unzip -Z1 dist/*.zip | grep -q '^meta.json$'
+
+      - name: Calculate package checksum
+        working-directory: mali-panvk
+        run: |
+          sha256sum dist/*.zip | tee dist/SHA256SUMS.txt
+
+      - name: Upload PanVK RC11 baseline ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: XGA-PanVK-G57-RC11-baseline
+          path: |
+            mali-panvk/dist/*.zip
+            mali-panvk/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
