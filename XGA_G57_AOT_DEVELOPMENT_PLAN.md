@@ -4,7 +4,7 @@
 - Device: Infinix X6853, MediaTek Helio G99 / MT6789, Mali-G57 MC2 (Job Manager generation).
 - Android: 16 / API 36.
 - Base: official Daedalus 3.0.0 Bionic source, commit `ab63209f53442e7e7f025fd09d06198e0c46e102`.
-- G57 execution path: dedicated FEX/JIT runtime; the AOT-capable paths remain for other supported GPU families.
+- G57 execution path: dedicated FEX/JIT runtime; the release APK is intentionally G57-only and does not package other GPU-family runtimes.
 - Existing XGA PanVK G57 driver work remains a separate backup and is not modified by this branch.
 - Game build recorded in the prior investigation: CUSA01715, APP_VER 01.02. EBOOT SHA-256: `6e72330e9092e5164049b865e5568f2d450904001a73fe0a2f4b39194c195b3c`.
 - Requested cheats: infinite health, infinite magic, infinite red orbs.
@@ -36,7 +36,8 @@ The G57 path uses the official 3.0.0 Bionic source with its existing FEX/JIT CPU
 - The G57 launcher selects the dedicated `runtime.g57` payload and sets `GOW3_CPU_BACKEND=fex`.
 - The G57 preparation step skips AOT cache compilation; the game launch still performs the normal boot-image/patch preparation required by FEX.
 - The FEX runner leaves `BB_AOT` unset, and the G57 launcher explicitly sets `GOW3_UB2_VRS=0`, `GOW3_UB2_SHADER_EXACT=0`, and `GOW3_UB2_SHADER_REFINED=0`, and `GOW3_UB2_MATRIX=0`. This disables the AOT-only UB2 shader rewrites and 2x2 VRS path. It is a plausible mitigation for the orange/square artifacts previously seen on Mali-G57, but it is not a proven graphics fix until device testing.
-- Other GPU families retain their existing AOT paths.
+- The dedicated G57 APK does not support other GPU families; this avoids shipping an incompatible CSF runtime and reduces package size.
+- Optional Bloodframe frame generation is omitted from the G57 runtime; the launcher hides its menu and the runtime does not attempt to load the absent library.
 
 An ARM64 AOT-native cheat implementation may be explored later, but it is not required for this G57 release candidate.
 
@@ -58,7 +59,7 @@ An ARM64 AOT-native cheat implementation may be explored later, but it is not re
 
 ### Stage C — Build and release checks
 - Run targeted FEX, cheat, runtime-installer, launcher, and package tests.
-- Compile the native runtime and Android launcher; build and sign the APK.
+- Compile the FEX/JIT native runtime and Android launcher; omit the optional Bloodframe build and built-in CSF PanVK download; build and sign the G57-only APK.
 - Validate APK ABI, manifest, runtime assets, FEX backend identity, presenter consistency, release notices, and checksums.
 - Do not label the APK final until the build and static checks pass.
 - The user prefers to install only the final candidate. Real GPU rendering, stability, and in-game cheat behavior remain an explicit final-device validation gate; CI cannot prove those.
