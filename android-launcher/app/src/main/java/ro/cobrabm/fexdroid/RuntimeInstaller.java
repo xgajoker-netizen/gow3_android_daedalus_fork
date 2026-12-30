@@ -243,6 +243,8 @@ public final class RuntimeInstaller {
     public static synchronized boolean ensure(Context context, File files, Consumer<String> status) throws Exception {
         final boolean g57 = GpuDriverManager.isG57JobManager();
         final boolean mali = GpuDriverManager.useMaliRuntime(context);
+        if (!g57)
+            throw new IllegalStateException("This XGA Daedalus 3.0.0 build targets Mali-G57 / MT6789 only");
         final String asset = g57 ? "runtime.g57" : mali ? "runtime.mali" : "runtime";
         String expected;
         try (InputStream in = context.getAssets().open(asset+".sha256")) {
