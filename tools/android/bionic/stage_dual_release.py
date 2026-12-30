@@ -314,10 +314,10 @@ def stage_g57_only(g57):
     jni=ROOT/'out/bionic/apk-jni/arm64-v8a'
     assets.mkdir(parents=True,exist_ok=True)
     jni.mkdir(parents=True,exist_ok=True)
-    write(assets/'runtime.g57.payload',data)
-    write(assets/'runtime.g57.sha256',digest(data)+'\n')
+    (assets/'runtime.g57.payload').write_bytes(data)
+    (assets/'runtime.g57.sha256').write_text(digest(data)+'\n',encoding='ascii')
     for name in ('libgow3present.so','libgow3present_mali.so'):
-        write(jni/name,(PRESENT_DIR/name).read_bytes())
+        (jni/name).write_bytes((PRESENT_DIR/name).read_bytes())
     with tarfile.open(fileobj=io.BytesIO(original),mode='r:gz') as archive:
         notices={}
         for member in archive:
@@ -325,8 +325,10 @@ def stage_g57_only(g57):
                 name='release-notices/g57/'+member.name[len('gow3port/licenses/'):]
                 notices[name]=archive.extractfile(member).read()
     for name,content in notices.items():
-        write(assets/name,content)
-    write(assets/'release-notices/index.txt','\n'.join(sorted(notices))+'\n')
+        target=assets/name
+        target.parent.mkdir(parents=True,exist_ok=True)
+        target.write_bytes(content)
+    (assets/'release-notices/index.txt').write_text('\n'.join(sorted(notices))+'\n',encoding='utf-8')
     print('G57_ONLY_STAGED: FEX/JIT runtime, verified FEX cheat installer, presenters and notices')
 
 
