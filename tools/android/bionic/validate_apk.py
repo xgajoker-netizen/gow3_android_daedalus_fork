@@ -123,8 +123,11 @@ def main():
             with tarfile.open(fileobj=io.BytesIO(g57),mode='r:gz') as archive:
                 identity=json.load(archive.extractfile('runtime-manifest.json'))
                 cpu=archive.extractfile('gow3port/arm64/lib/libgow3cpu.so').read()
+                probe=archive.extractfile('gow3port/arm64/bin/gow3-probe').read()
                 if identity.get('cpu_backend') != 'fex-jit' or b'Guest CPU: ahead-of-time units only' in cpu:
                     raise ValueError('Mali-G57 runtime must be explicitly identified as FEX/JIT')
+                if b'FEX Cheats:' not in probe:
+                    raise ValueError('Mali-G57 probe is missing the FEX cheat-hook installer')
                 if archive.extractfile('gow3port/arm64/lib/libgow3present.so').read() != apk.read('lib/arm64-v8a/libgow3present.so'):
                     raise ValueError('Mali-G57 runtime presenter does not match APK JNI presenter')
     print('Validated separate ARM64 Bionic APK: identity, payload hash, driver pin and game-free contents')
