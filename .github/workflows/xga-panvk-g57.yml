@@ -41,10 +41,8 @@ jobs:
 
       - name: Build Android ARM64 PanVK
         working-directory: mali-panvk
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/29.0.14206865
         run: |
-          ./build.sh "$ANDROID_NDK_HOME"
+          ./build.sh "$ANDROID_HOME/ndk/29.0.14206865"
           test -n "$(find dist -maxdepth 1 -type f -name '*.zip' -print -quit)"
           unzip -l dist/*.zip
           unzip -Z1 dist/*.zip | grep -q '^libvulkan_panfrost.so$'
