@@ -89,6 +89,10 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         self.assertIn("--g57-runtime", validator)
         self.assertIn("FEX Cheats:", stage)
         self.assertIn("FEX Cheats:", validator)
+        self.assertIn("def stage_g57_only", stage)
+        self.assertIn("def verify_g57_only", stage)
+        self.assertIn("verify-g57-only", stage)
+        self.assertIn("--g57-only", validator)
 
     def test_runner_shell_syntax(self):
         runner = ROOT / "tools/android/bionic/run-bionic.sh"
