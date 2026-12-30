@@ -109,7 +109,7 @@ public final class GpuDriverManager {
      * an explicitly imported Job Manager PanVK driver.
      */
     public static boolean isG57JobManager() {
-        if (!new File("/dev/mali0").exists() || new File("/dev/kgsl-3d0").exists()) return false;
+        if (new File("/dev/kgsl-3d0").exists()) return false;
         String renderer=maliRenderer();
         return renderer!=null && java.util.regex.Pattern.compile(
             "(?i).*\\bMali[- ]G57(?:\\b|[^0-9].*)").matcher(renderer).matches();
