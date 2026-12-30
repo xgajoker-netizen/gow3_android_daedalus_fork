@@ -40,6 +40,14 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         self.assertIn("progress.accept(100);", preparation)
         self.assertIn("return 0;", preparation)
 
+    def test_fex_g57_disables_aot_only_shader_rewrites_and_vrs(self):
+        runner = self.read("tools/android/bionic/run-bionic.sh")
+        shader = self.read("gpu/shadps4/video_core/renderer_vulkan/vk_shader_util.cpp")
+        instance = self.read("gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp")
+        self.assertIn("unset BB_AOT BB_AOT_MISS_LOG", runner)
+        self.assertIn('return std::getenv("BB_AOT") &&', shader)
+        self.assertIn('const bool vrs_requested = std::getenv("BB_AOT") &&', instance)
+
     def test_fex_cheat_installer_is_reached_only_without_aot(self):
         probe = self.read("src/probe.c")
         self.assertIn("install_cheats_fex(app0, segments, ns, size)", probe)
