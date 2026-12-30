@@ -80,6 +80,8 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         stage = self.read("tools/android/bionic/stage_dual_release.py")
         validator = self.read("tools/android/bionic/validate_apk.py")
         package = self.read("tools/android/bionic/package_runtime.py")
+        build_apk = self.read("tools/android/bionic/build_apk.sh")
+        bionic_workflow = self.read(".github/workflows/bionic-apk.yml")
         self.assertIn('g57 ? "runtime.g57"', installer)
         self.assertIn("'cpu_backend':'fex-jit'", package)
         self.assertIn("fex-jit", installer)
@@ -93,6 +95,12 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         self.assertIn("def verify_g57_only", stage)
         self.assertIn("verify-g57-only", stage)
         self.assertIn("--g57-only", validator)
+        self.assertIn("require_bloodframe=False", stage)
+        self.assertIn("require_bloodframe=False", validator)
+        self.assertIn("GOW3_G57_ONLY", package)
+        self.assertIn("GOW3_G57_ONLY", build_apk)
+        self.assertIn("if: github.ref != 'refs/heads/xga-g57-daedalus-3.0.0-aot-dev'", bionic_workflow)
+        self.assertIn("!GpuDriverManager.isG57JobManager()", self.read("android-launcher/app/src/main/java/ro/cobrabm/fexdroid/GameActivity.java"))
 
     def test_runner_shell_syntax(self):
         runner = ROOT / "tools/android/bionic/run-bionic.sh"
