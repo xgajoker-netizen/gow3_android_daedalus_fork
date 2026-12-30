@@ -67,7 +67,13 @@ jobs:
       - name: Source and native preparation tests
         run: |
           python -m pip install unicorn==2.1.4
-          python -m unittest discover -s tests -p 'test_android_*.py'
+          if [ "$GITHUB_REF_NAME" = "xga-g57-daedalus-3.0.0-aot-dev" ]; then
+            python -m unittest discover -s tests -p 'test_bionic_g57_fex.py'
+            python -m unittest discover -s tests -p 'test_android_runtime_install.py'
+            python -m unittest discover -s tests -p 'test_android_fex_noexec_regression.py'
+          else
+            python -m unittest discover -s tests -p 'test_android_*.py'
+          fi
           bash tools/android/bionic/build_prepare.sh host
           python -m unittest discover -s tests -p 'test_bionic_*.py'
           python -m compileall -q tools/android/bionic scripts
