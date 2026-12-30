@@ -666,9 +666,12 @@ public final class GameActivity extends Activity {
         if (bionicRuntime()) {
             GpuDriverManager.configureEnvironment(this,env);
             if (GpuDriverManager.isG57JobManager()) {
-                // Mali-G57 is Job Manager, not CSF: use the FEX/JIT CPU path so
-                // the verified guest-code cheat hooks remain available.
+                // Mali-G57 is Job Manager, not CSF: use FEX/JIT and keep the
+                // AOT-only shader rewrites and coarse VRS path disabled.
                 env.put("GOW3_CPU_BACKEND","fex");
+                env.put("GOW3_UB2_VRS","0");
+                env.put("GOW3_UB2_SHADER_EXACT","0");
+                env.put("GOW3_UB2_SHADER_REFINED","0");
             }
             if ("com.gow3.android.bionic.ub2".equals(getPackageName()) &&
                     !GpuDriverManager.isG57JobManager()) {
