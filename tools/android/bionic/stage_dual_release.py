@@ -125,8 +125,11 @@ def fex_runtime(apk_path):
     with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:
         identity=json.load(archive.extractfile('runtime-manifest.json'))
         cpu=archive.extractfile('gow3port/arm64/lib/libgow3cpu.so').read()
+        probe=archive.extractfile('gow3port/arm64/bin/gow3-probe').read()
         if identity.get('cpu_backend') != 'fex-jit' or b'Guest CPU: ahead-of-time units only' in cpu:
             raise ValueError('G57 runtime must be explicitly identified as FEX/JIT, not native-only AOT')
+        if b'FEX Cheats:' not in probe:
+            raise ValueError('G57 probe does not contain the FEX cheat-hook installer')
     return data
 
 
