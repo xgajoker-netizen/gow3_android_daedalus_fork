@@ -99,21 +99,61 @@ def main():
     p.add_argument('--dual-release', action='store_true')
     p.add_argument('--g57-runtime', action='store_true',
                    help='require and validate the separate Mali-G57 FEX/JIT runtime')
+    p.add_argument('--g57-only', action='store_true',
+                   help='validate a dedicated Mali-G57 FEX/JIT release APK')
     a=p.parse_args()
+    if a.g57_only and (a.ubo_test or a.dual_release or a.g57_runtime):
+        p.error('--g57-only cannot be combined with --ubo-test, --dual-release, or --g57-runtime')
     badging=subprocess.check_output([a.aapt,'dump','badging',str(a.apk)],text=True)
-    package = 'com.gow3.android.bionic.ub2' if (a.ubo_test or a.dual_release) else 'com.gow3.android.bionic'
-    version = '3.0.0 - Bionic' if a.dual_release else '2.1.8-bionic'
+    release = a.dual_release or a.g57_only
+    package = 'com.gow3.android.bionic.ub2' if (a.ubo_test or release) else 'com.gow3.android.bionic'
+    version = '3.0.0 - Bionic' if release else '2.1.8-bionic'
     for expected in [f"name='{package}'","sdkVersion:'30'","targetSdkVersion:'28'",
                      "native-code: 'arm64-v8a'",f"versionName='{version}'"]:
-        if expected not in badging:raise ValueError('APK identity mismatch: '+expected)
+        if expected not in badging: raise ValueError('APK identity mismatch: '+expected)
     with zipfile.ZipFile(a.apk) as apk:
+        names=set(apk.namelist())
         apk.getinfo('lib/arm64-v8a/libgow3present.so')
-        validate_payload(apk.read('assets/runtime.payload'),apk.read('assets/runtime.sha256').decode(),native_only=a.ubo_test or a.dual_release)
+        if a.g57_only:
+            if "versionCode='2010839'" not in badging or 'Daedalus UB2 Test' in badging:
+                raise ValueError('G57-only release version or app label mismatch')
+            required=['assets/runtime.g57.payload','assets/runtime.g57.sha256',
+                      'lib/arm64-v8a/libbbrecomp.so','lib/arm64-v8a/libgow3present_mali.so',
+                      'assets/release-notices/index.txt']
+            missing=[name for name in required if name not in names]
+            if missing: raise ValueError('G57-only APK missing: '+', '.join(missing))
+            forbidden=['assets/runtime.payload','assets/runtime.sha256',
+                       'assets/runtime.mali.payload','assets/runtime.mali.sha256']
+            present=[name for name in forbidden if name in names]
+            if present: raise ValueError('G57-only APK contains incompatible extra runtimes: '+', '.join(present))
+            payload=apk.read('assets/runtime.g57.payload')
+            payload_hash=apk.read('assets/runtime.g57.sha256').decode().strip()
+            validate_payload(payload,payload_hash,native_only=False,application_id='com.gow3.android.bionic')
+            with tarfile.open(fileobj=io.BytesIO(payload),mode='r:gz') as archive:
+                identity=json.load(archive.extractfile('runtime-manifest.json'))
+                cpu=archive.extractfile('gow3port/arm64/lib/libgow3cpu.so').read()
+                probe=archive.extractfile('gow3port/arm64/bin/gow3-probe').read()
+                runtime_presenter=archive.extractfile('gow3port/arm64/lib/libgow3present.so').read()
+                if identity.get('cpu_backend')!='fex-jit' or b'Guest CPU: ahead-of-time units only' in cpu:
+                    raise ValueError('G57-only runtime is not explicitly FEX/JIT')
+                if b'FEX Cheats:' not in probe:
+                    raise ValueError('G57-only runtime is missing the compiled FEX cheat-hook installer')
+            if apk.read('lib/arm64-v8a/libgow3present.so')!=runtime_presenter:
+                raise ValueError('G57-only APK JNI/runtime presenter mismatch')
+            if len(apk.namelist())!=len(names):
+                raise ValueError('G57-only APK contains duplicate ZIP entries')
+            if any(n.startswith('lib/') and 'fex' in Path(n).name.lower() for n in names):
+                raise ValueError('G57-only APK unexpectedly bundles FEX as a JNI library')
+            print('Validated Mali-G57-only Daedalus 3.0.0 APK: FEX/JIT runtime, cheat hooks, presenter and ARM64 bridges')
+            return
+        validate_payload(apk.read('assets/runtime.payload'),apk.read('assets/runtime.sha256').decode(),
+                         native_only=a.ubo_test or a.dual_release)
         if a.dual_release:
             if "versionCode='2010839'" not in badging or 'Daedalus UB2 Test' in badging:
                 raise ValueError('Release version or app label mismatch')
             apk.getinfo('lib/arm64-v8a/libgow3present_mali.so')
-            validate_payload(apk.read('assets/runtime.mali.payload'),apk.read('assets/runtime.mali.sha256').decode(),native_only=True,application_id='com.gow3.android.bionic.malitest')
+            validate_payload(apk.read('assets/runtime.mali.payload'),apk.read('assets/runtime.mali.sha256').decode(),
+                             native_only=True,application_id='com.gow3.android.bionic.malitest')
         if a.g57_runtime:
             if not a.dual_release:
                 raise ValueError('--g57-runtime requires --dual-release')
