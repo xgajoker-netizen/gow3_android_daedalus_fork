@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Stage two pinned native-only runtimes, changing only the explicit FPS policy and presenter.
+"""Stage/verify legacy dual AOT releases and the dedicated Mali-G57 FEX/JIT APK.
 
-A single launcher chooses one payload and its matching JNI presenter. No
-renderer, executable, driver or guest ABI from Snapdragon is replaced.
+The G57-only mode packages only the verified FEX runtime and matching presenter;
+it does not include the CSF-only Mali AOT runtime or unrelated GPU-family payloads.
 """
 import argparse
 import hashlib
