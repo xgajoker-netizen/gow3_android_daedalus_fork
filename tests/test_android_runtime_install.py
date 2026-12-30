@@ -80,6 +80,8 @@ public class Context {
  public Context(AssetManager assets) { this.assets=assets; }
  public AssetManager getAssets() { return assets; }
 }''',
+                'android/util/Log.java': '''package android.util;
+public final class Log { public static int i(String tag,String message) { return 0; } }''',
                 'TestInstall.java': '''import java.io.*;
 import java.nio.file.*;
 import android.content.Context;
