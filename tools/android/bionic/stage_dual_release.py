@@ -48,21 +48,24 @@ def stage_runtime(original, label):
     with tarfile.open(fileobj=io.BytesIO(original),mode='r:gz') as old, \
          tarfile.open(fileobj=output,mode='w:gz',compresslevel=4) as new:
         seen=set()
+        fps_seen=set()
         for member in old:
-            if member.name in NEW_MEMBERS:
-                raise ValueError('Unexpected existing FPS policy member')
-            if member.name in changes:
+            if member.name in changes or member.name in NEW_MEMBERS:
                 if not member.isfile() or member.name in seen:
                     raise ValueError('Unexpected runtime replacement: '+member.name)
-                data=changes[member.name]
+                data=changes[member.name] if member.name in changes else NEW_MEMBERS[member.name].read_bytes()
                 member.size=len(data)
                 new.addfile(member,io.BytesIO(data))
                 seen.add(member.name)
+                if member.name in NEW_MEMBERS:
+                    fps_seen.add(member.name)
             else:
                 new.addfile(member,old.extractfile(member) if member.isfile() else None)
-        if seen != set(changes):
-            raise ValueError('Missing runtime FPS components: '+str(set(changes)-seen))
+        if seen.intersection(changes) != set(changes):
+            raise ValueError('Missing runtime replacement components: '+str(set(changes)-seen))
         for name,path in NEW_MEMBERS.items():
+            if name in fps_seen:
+                continue
             data=path.read_bytes()
             member=tarfile.TarInfo(name)
             member.mode=0o644
@@ -86,11 +89,16 @@ def verify_runtime(original,current,label):
     if set(new)!=set(old)|set(NEW_MEMBERS):
         raise ValueError('Unexpected runtime membership change: '+label)
     for name,meta in old.items():
-        expected=(*meta[:3],digest(changes[name])) if name in changes else meta
+        if name in changes:
+            expected=(*meta[:3],digest(changes[name]))
+        elif name in NEW_MEMBERS:
+            expected=(*meta[:3],digest(NEW_MEMBERS[name].read_bytes()))
+        else:
+            expected=meta
         if new[name]!=expected:
             raise ValueError(label+' unexpected runtime component changed: '+name)
     for name,path in NEW_MEMBERS.items():
-        if new[name]!=(0o644,tarfile.REGTYPE,'',digest(path.read_bytes())):
+        if name not in old and new[name]!=(0o644,tarfile.REGTYPE,'',digest(path.read_bytes())):
             raise ValueError('Incorrect new FPS policy: '+name)
 
 def digest(data):
