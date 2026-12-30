@@ -28,13 +28,23 @@
 
 ## Development plan
 
+### Selected architecture for G57
+The first implementation will use the official 3.0.0 Bionic source with its existing FEX/JIT CPU backend on Mali-G57, rather than forcing the CSF-only AOT Mali runtime. This is a deliberate compatibility choice:
+- The generic Bionic runtime builds and ships FEXCore.
+- The source already has a translated-code hook dispatcher (`guest_cpu_hook`) and a FEX cheat installer.
+- `probe.c` activates that installer only when `BB_AOT` is unset.
+- The G57 launcher will select FEX/JIT and keep the imported Job Manager PanVK driver; other GPU families retain their current AOT path.
+- This avoids pretending that x86 cheat trampolines can run as ARM64 AOT code. It may be slower than AOT, so performance must be measured rather than assumed.
+
+An AOT-native cheat implementation remains a possible later optimization, but is not a prerequisite for the G57 release candidate.
+
 ### Stage A — Runtime and device-path audit
 - Trace how `runtime.mali`, `release_mali/run-bionic.sh`, imported driver selection, and the Bionic GPU backend interact.
 - Add a distinct experimental Job Manager/Mali-G57 path; do not broaden the CSF whitelist or route G57 into a CSF-only driver.
 - Keep the current system Vulkan and original PanVK driver fallback paths intact.
 - Gate the experimental profile on a detected Mali-G57 renderer and an explicitly selected/imported PanVK Job Manager driver.
 
-### Stage B — AOT cheat architecture
+### Stage B — G57 FEX cheat integration
 - Inspect the AOT compiler's emitted code/report format and runtime entry points.
 - Design an ARM64 AOT-safe hook/patch mechanism with exact source-to-output mapping; do not transplant x86 trampolines into ARM64 code.
 - Validate each cheat's CUSA01715 signatures, all required sites, instruction boundaries, register/liveness assumptions, and rollback behavior.
