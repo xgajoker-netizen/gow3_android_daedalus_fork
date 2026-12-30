@@ -672,6 +672,7 @@ public final class GameActivity extends Activity {
                 env.put("GOW3_UB2_VRS","0");
                 env.put("GOW3_UB2_SHADER_EXACT","0");
                 env.put("GOW3_UB2_SHADER_REFINED","0");
+                env.put("GOW3_UB2_MATRIX","0");
             }
             if ("com.gow3.android.bionic.ub2".equals(getPackageName()) &&
                     !GpuDriverManager.isG57JobManager()) {
