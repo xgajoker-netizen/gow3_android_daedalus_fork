@@ -1,0 +1,17 @@
+name: XGA PanVK workflow trigger smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - xga-panvk-g57-mrt-fix
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Confirm workflow starts
+        run: echo "XGA PanVK workflow trigger is working"
