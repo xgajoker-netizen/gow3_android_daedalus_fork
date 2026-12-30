@@ -39,6 +39,11 @@ jobs:
           sudo apt-get install -y llvm-20-dev libclang-20-dev clang-20 \
             libclc-20-dev libllvmspirvlib-20-dev
 
+      - name: Upgrade Meson
+        run: |
+          python -m pip install --upgrade 'meson>=1.4.0'
+          meson --version
+
       - name: Build Android ARM64 PanVK
         working-directory: mali-panvk
         run: |
