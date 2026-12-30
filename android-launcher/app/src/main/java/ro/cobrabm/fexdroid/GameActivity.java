@@ -319,7 +319,7 @@ public final class GameActivity extends Activity {
             }).show();
         });
 
-        if (bionicRuntime()) {
+        if (bionicRuntime() && !GpuDriverManager.isG57JobManager()) {
             frameGenItem=menuItem("ic_frames","Frame generation (Bloodframe)",
                 "Off · 2x/3x/4x; changes apply live", this::chooseFrameGeneration);
         }
