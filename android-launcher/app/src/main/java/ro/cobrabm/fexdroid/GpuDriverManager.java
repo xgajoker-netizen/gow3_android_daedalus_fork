@@ -103,6 +103,18 @@ public final class GpuDriverManager {
             Build.VERSION.SDK_INT>=31 ? Build.SOC_MANUFACTURER : "",kgsl,mali,maliRenderer());
     }
 
+    /**
+     * Mali-G57 is a Job Manager GPU, not a CSF device. It must not use the
+     * bundled CSF-only Mali runtime, but can use the generic FEX runtime with
+     * an explicitly imported Job Manager PanVK driver.
+     */
+    public static boolean isG57JobManager() {
+        if (!new File("/dev/mali0").exists() || new File("/dev/kgsl-3d0").exists()) return false;
+        String renderer=maliRenderer();
+        return renderer!=null && java.util.regex.Pattern.compile(
+            "(?i).*\\bMali[- ]G57(?:\\b|[^0-9].*)").matcher(renderer).matches();
+    }
+
     /** Graphics defaults follow the device GPU, independent of the selected driver. */
     public static boolean isMaliHardware() {
         if (adrenoCandidate()) return false;
