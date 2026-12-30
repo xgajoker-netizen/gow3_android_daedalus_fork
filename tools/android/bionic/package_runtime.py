@@ -27,9 +27,12 @@ def main():
         (stage/'home/gow3port/.fex-emu').mkdir(parents=True)
         (base/'user').mkdir(parents=True)
         (base/'logs').mkdir()
+        lib_names=['libgow3cpu.so','libgow3gpu.so','libgow3present.so','libc++_shared.so']
+        if os.environ.get('GOW3_G57_ONLY') != '1':
+            lib_names.insert(3,'libbloodframe.so')
         for directory,names in {
             'bin':['gow3-probe','gow3-prepare','kgsl-chip-id','orbis-pkg-util'],
-            'lib':['libgow3cpu.so','libgow3gpu.so','libgow3present.so','libbloodframe.so','libc++_shared.so']}.items():
+            'lib':lib_names}.items():
             (runtime/directory).mkdir(parents=True)
             for name in names:shutil.copy2(source/directory/name,runtime/directory/name)
         for name in ('libgow3qualcommvulkan.so', 'libadrenotools.so', 'libhook_impl.so',
