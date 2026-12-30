@@ -10,7 +10,7 @@ import tarfile
 import zipfile
 
 
-def validate_payload(payload, expected_hash, native_only=False, application_id='com.gow3.android.bionic'):
+def validate_payload(payload, expected_hash, native_only=False, application_id='com.gow3.android.bionic', require_bloodframe=True):
     if hashlib.sha256(payload).hexdigest() != expected_hash.strip():
         raise ValueError('Runtime payload hash mismatch')
     with tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz') as archive:
