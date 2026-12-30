@@ -310,8 +310,8 @@ def stage_g57_only(g57):
     original=fex_runtime(g57)
     data=stage_runtime(original,'snapdragon')
     verify_runtime(original,data,'snapdragon')
-    assets=OUT/'assets'
-    jni=OUT/'jniLibs/arm64-v8a'
+    assets=ROOT/'out/android-release/assets'
+    jni=ROOT/'out/bionic/apk-jni/arm64-v8a'
     assets.mkdir(parents=True,exist_ok=True)
     jni.mkdir(parents=True,exist_ok=True)
     write(assets/'runtime.g57.payload',data)
