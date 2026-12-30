@@ -54,6 +54,17 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         self.assertIn("showCheats()", settings)
         self.assertIn("showCheats()", activity)
 
+    def test_launcher_selects_a_dedicated_fex_runtime_asset(self):
+        installer = self.read(
+            "android-launcher/app/src/main/java/ro/cobrabm/fexdroid/RuntimeInstaller.java"
+        )
+        stage = self.read("tools/android/bionic/stage_dual_release.py")
+        validator = self.read("tools/android/bionic/validate_apk.py")
+        self.assertIn('g57 ? "runtime.g57"', installer)
+        self.assertIn("assets/'runtime.g57.payload'", stage)
+        self.assertIn("fex_runtime(g57)", stage)
+        self.assertIn("--g57-runtime", validator)
+
     def test_runner_shell_syntax(self):
         runner = ROOT / "tools/android/bionic/run-bionic.sh"
         subprocess.run(["bash", "-n", str(runner)], check=True)
