@@ -130,6 +130,12 @@ public class TestInstall {
   assert Files.readString(save).equals("keep-save");
  }
 }''',
+                'ro/cobrabm/fexdroid/GpuDriverManager.java': '''package ro.cobrabm.fexdroid;
+import android.content.Context;
+public final class GpuDriverManager {
+ public static boolean isG57JobManager() { return false; }
+ public static boolean useMaliRuntime(Context context) { return false; }
+}''',
             }
             installer = (ROOT / 'android-launcher/app/src/main/java/ro/cobrabm/fexdroid/RuntimeInstaller.java').read_text()
             # Only replace the Android system tar location for the host fixture.
