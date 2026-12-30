@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: JimVulkan/mali-panvk
-          ref: f434375
+          ref: f43437501d8cd8c0733327adaf87d818d86ce64b
           path: mali-panvk
 
       - name: Set up Python
