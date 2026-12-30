@@ -200,7 +200,7 @@ def stage(snap,mali,g57=None):
         data=stage_runtime(original,'snapdragon')
         verify_runtime(original,data,'snapdragon')
         (assets/'runtime.g57.payload').write_bytes(data)
-        (assets/'runtime.g57.sha256').write_text(digest(data)+'\\n')
+        (assets/'runtime.g57.sha256').write_text(digest(data)+'\n')
         validate_payload(data,digest(data),native_only=False,application_id='com.gow3.android.bionic')
         with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:
             if archive.extractfile(PRESENT_MEMBER).read()!=(PRESENT_DIR/'libgow3present.so').read_bytes():
@@ -227,7 +227,8 @@ def stage(snap,mali,g57=None):
 def verify(snap,mali,release,g57=None):
     verify_inputs(snap,mali,g57)
     with zipfile.ZipFile(snap) as a, zipfile.ZipFile(mali) as b, zipfile.ZipFile(release) as c:
-        exceptions={'assets/runtime.payload','assets/runtime.sha256',LIB+'libgow3present.so',\n                    'assets/runtime.g57.payload','assets/runtime.g57.sha256'}
+        exceptions={'assets/runtime.payload','assets/runtime.sha256',LIB+'libgow3present.so',
+                    'assets/runtime.g57.payload','assets/runtime.g57.sha256'}
         for n in a.namelist():
             if n in exceptions or n.endswith('/') or not n.startswith(('assets/','lib/')) or n.startswith('assets/dexopt/'):
                 continue
