@@ -58,14 +58,13 @@ jobs:
             "$llvm/llvm-strip" --strip-unneeded "$lib"
             "$llvm/llvm-nm" -D "$lib" | grep -F Java_ro_cobrabm_fexdroid_Gow3Present_nativeSetFramePacing
           done
-      - name: Recover exact successful Snapdragon and Mali builds
+      - name: Recover pinned Snapdragon bridge and G57 FEX runtime
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p out/release-inputs/snap out/release-inputs/mali
-          gh run download 46324846360 --repo "$GITHUB_REPOSITORY" --name gow3-ub2-arm64-inline-unsigned --dir out/release-inputs/snap
-          gh run download 46331819271 --repo "$GITHUB_REPOSITORY" --name GoW3-Mali-R30-ARM64 --dir out/release-inputs/mali
+          mkdir -p out/release-inputs/snap out/release-inputs/g57
+          gh run download 46324846360 --repo erickmendes22/gow3_android_daedalus_fork --name gow3-ub2-arm64-inline-unsigned --dir out/release-inputs/snap
           (cd out/release-inputs/snap && sha256sum -c SHA256SUMS)
           test "$(cat out/release-inputs/snap/source-commit.txt)" = a87b1894d4ddb8c424aa160bc679dd196f6313ea
           # The FEX/JIT runtime is built from this branch's Bionic source. Reuse
@@ -79,25 +78,26 @@ jobs:
           actual="$(sha256sum "$fex_apk" | awk '{print $1}')"
           test "$expected" = "$actual"
           echo "GOW3_G57_FEX_APK=$fex_apk" >> "$GITHUB_ENV"
-          python3 tools/android/bionic/stage_dual_release.py stage out/release-inputs/snap/GoW3-UB2-ARM64-Inline-2010837-unsigned.apk out/release-inputs/mali/release/God-of-War-III-Mali-Diagnostic-v2.1.8-arm64.apk --g57 "$fex_apk"
+          python3 tools/android/bionic/stage_dual_release.py verify-g57-inputs out/release-inputs/snap/GoW3-UB2-ARM64-Inline-2010837-unsigned.apk "$fex_apk"
+          python3 tools/android/bionic/stage_dual_release.py stage-g57-only out/release-inputs/snap/GoW3-UB2-ARM64-Inline-2010837-unsigned.apk "$fex_apk"
       - name: Assemble release 3.0.0 Bionic (same upgrade package)
         run: |
           set -euo pipefail
           bash android-launcher/gradlew -p android-launcher :app:assembleRelease -Pgow3Bionic=true -Pgow3BionicUboTest=true --no-daemon --max-workers=2
           mkdir -p out/ub2-delivery
           bt="$ANDROID_HOME/build-tools/36.0.0"
-          apk=out/ub2-delivery/God-of-War-III-3.0.0-Bionic-2010839-unsigned.apk
+          apk=out/ub2-delivery/God-of-War-III-3.0.0-XGA-Mali-G57-2010839-unsigned.apk
           "$bt/zipalign" -P 16 -f 4 android-launcher/app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk "$apk"
           "$bt/zipalign" -P 16 -c 4 "$apk"
-          python3 tools/android/bionic/validate_apk.py "$apk" --aapt "$bt/aapt" --dual-release --g57-runtime
-          python3 tools/android/bionic/stage_dual_release.py verify out/release-inputs/snap/GoW3-UB2-ARM64-Inline-2010837-unsigned.apk out/release-inputs/mali/release/God-of-War-III-Mali-Diagnostic-v2.1.8-arm64.apk "$apk" --g57 "$GOW3_G57_FEX_APK"
+          python3 tools/android/bionic/validate_apk.py "$apk" --aapt "$bt/aapt" --g57-only
+          python3 tools/android/bionic/stage_dual_release.py verify-g57-only out/release-inputs/snap/GoW3-UB2-ARM64-Inline-2010837-unsigned.apk "$GOW3_G57_FEX_APK" "$apk"
           "$bt/aapt" dump badging "$apk" > out/ub2-delivery/badging.txt
           cp "$bt/lib/apksigner.jar" out/ub2-delivery/apksigner.jar
           git rev-parse HEAD > out/ub2-delivery/source-commit.txt
           (cd out/ub2-delivery && sha256sum *.apk apksigner.jar > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: gow3-3.0.0-bionic-release-unsigned
+          name: XGA-Daedalus-3.0.0-Mali-G57-release-unsigned
           path: out/ub2-delivery/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
