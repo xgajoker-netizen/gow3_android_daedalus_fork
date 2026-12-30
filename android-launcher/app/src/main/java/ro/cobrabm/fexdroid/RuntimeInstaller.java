@@ -79,7 +79,7 @@ public final class RuntimeInstaller {
                         "\"application_id\": \"com.gow3.android.bionic\"") ||
                     !identity.contains("\"java_package\": \"ro.cobrabm.fexdroid\""))
                 throw new IllegalStateException("Incompatible Bionic runtime identity");
-        if (identity.contains("\"cpu_backend\": \"arm64-aot-only\"") ||
+        if (!identity.contains("\"cpu_backend\": \"fex-jit\"") ||
                 throw new IllegalStateException("Mali runtime must be ARM64 native-only");
             if (identity.contains("\"cpu_backend\": \"arm64-aot-only\"")) {
                 requireExecutable(root,"gow3port/arm64/aot/bin/libbbrecomp.so");
@@ -122,7 +122,7 @@ public final class RuntimeInstaller {
         String cpuIdentity = new String(cpu,StandardCharsets.ISO_8859_1);
         if (identity.contains("\\"cpu_backend\\": \\"arm64-aot-only\\"") ||
                 cpuIdentity.contains("Guest CPU: ahead-of-time units only"))
-            throw new IllegalStateException("Mali-G57 runtime must use FEX/JIT, not native-only AOT");
+            throw new IllegalStateException("Mali-G57 runtime must be explicitly identified as FEX/JIT");
     }
 
     private static void renameRequired(File source, File target, String label) throws Exception {
