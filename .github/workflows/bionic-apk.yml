@@ -65,6 +65,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.90.0
         with:
           targets: aarch64-linux-android
+      # G57 branch uses the targeted FEX/JIT validation suite before packaging its runtime.
       - name: Source and native preparation tests
         run: |
           python -m pip install unicorn==2.1.4
