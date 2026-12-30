@@ -147,8 +147,11 @@ public final class GpuDriverManager {
                 path.write_text(content)
                 paths.append(str(path))
             classes = work / 'classes'
-            subprocess.run([java, '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-d', str(classes), *paths],
-                           check=True, capture_output=True, text=True, timeout=30)
+            try:
+                subprocess.run([java, '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-d', str(classes), *paths],
+                               check=True, capture_output=True, text=True, timeout=30)
+            except subprocess.CalledProcessError as error:
+                raise AssertionError(error.stdout + error.stderr) from error
             result = subprocess.run([java, '-ea', '-cp', str(classes), 'TestInstall', str(work / 'files'), str(assets), str(bionic).lower()],
                                     capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
