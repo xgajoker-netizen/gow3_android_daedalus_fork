@@ -42,7 +42,6 @@ def validate_payload(payload, expected_hash, native_only=False, application_id='
                     'gow3port/arm64/bin/orbis-pkg-util','gow3port/arm64/bin/kgsl-chip-id',
                     'gow3port/arm64/lib/libgow3cpu.so','gow3port/arm64/lib/libgow3gpu.so',
                     'gow3port/arm64/lib/libgow3present.so',
-                    'gow3port/arm64/lib/libbloodframe.so',
                     'gow3port/arm64/lib/libc++_shared.so',
                     'gow3port/arm64/python/bin/python3.13',
                     'gow3port/arm64/python/lib/libpython3.13.so',
@@ -51,19 +50,24 @@ def validate_payload(payload, expected_hash, native_only=False, application_id='
         for name in required:
             if name not in members or not members[name].isfile():
                 raise ValueError(f'Missing Bionic runtime file: {name}')
+        if require_bloodframe:
+            name='gow3port/arm64/lib/libbloodframe.so'
+            if name not in members or not members[name].isfile():
+                raise ValueError(f'Missing Bionic runtime file: {name}')
         for name in required:
             if '/bin/' in name or name.endswith('/run-bionic.sh'):
                 if not members[name].mode & 0o111:
                     raise ValueError(f'Runtime executable bit missing: {name}')
-        bloodframe = archive.extractfile('gow3port/arm64/lib/libbloodframe.so').read(4)
-        if bloodframe != b'\x7fELF':
-            raise ValueError('Bloodframe native engine missing ELF signature')
-        if not any(
-            name.startswith('gow3port/licenses/bloodframe-') and
-            'license' in name.lower() and entry.isfile()
-            for name, entry in members.items()
-        ):
-            raise ValueError('Bloodframe upstream license notices are missing')
+        if require_bloodframe:
+            bloodframe = archive.extractfile('gow3port/arm64/lib/libbloodframe.so').read(4)
+            if bloodframe != b'\x7fELF':
+                raise ValueError('Bloodframe native engine missing ELF signature')
+            if not any(
+                name.startswith('gow3port/licenses/bloodframe-') and
+                'license' in name.lower() and entry.isfile()
+                for name, entry in members.items()
+            ):
+                raise ValueError('Bloodframe upstream license notices are missing')
         identity = json.load(archive.extractfile('runtime-manifest.json'))
         if (identity.get('schema'),identity.get('runtime_backend'),identity.get('application_id')) != (
                 1,'bionic',application_id):
@@ -127,7 +131,7 @@ def main():
             if present: raise ValueError('G57-only APK contains incompatible extra runtimes: '+', '.join(present))
             payload=apk.read('assets/runtime.g57.payload')
             payload_hash=apk.read('assets/runtime.g57.sha256').decode().strip()
-            validate_payload(payload,payload_hash,native_only=False,application_id='com.gow3.android.bionic')
+            validate_payload(payload,payload_hash,native_only=False,application_id='com.gow3.android.bionic',require_bloodframe=False)
             with tarfile.open(fileobj=io.BytesIO(payload),mode='r:gz') as archive:
                 identity=json.load(archive.extractfile('runtime-manifest.json'))
                 cpu=archive.extractfile('gow3port/arm64/lib/libgow3cpu.so').read()
@@ -158,7 +162,7 @@ def main():
                 raise ValueError('--g57-runtime requires --dual-release')
             g57=apk.read('assets/runtime.g57.payload')
             g57_hash=apk.read('assets/runtime.g57.sha256').decode()
-            validate_payload(g57,g57_hash,native_only=False,application_id='com.gow3.android.bionic')
+            validate_payload(g57,g57_hash,native_only=False,application_id='com.gow3.android.bionic',require_bloodframe=False)
             with tarfile.open(fileobj=io.BytesIO(g57),mode='r:gz') as archive:
                 identity=json.load(archive.extractfile('runtime-manifest.json'))
                 cpu=archive.extractfile('gow3port/arm64/lib/libgow3cpu.so').read()
