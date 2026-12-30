@@ -29,6 +29,13 @@ public final class Arm64Preparation {
         SharedPreferences prefs=context.getSharedPreferences("gow3",Context.MODE_PRIVATE);
         String game=prefs.getString("game_dir",null), update=prefs.getString("update_dir",null);
         if (game==null || game.isEmpty()) return 5;
+        // Mali-G57 uses the FEX/JIT runtime. It has no ARM64 AOT cache to
+        // compile; the game launch prepares its boot image and patch table.
+        if (GpuDriverManager.isG57JobManager()) {
+            if (cancelled) return 5;
+            progress.accept(100);
+            return 0;
+        }
         File logs=new File(base,"logs");
         if (!logs.isDirectory() && !logs.mkdirs()) return 5;
         ProcessBuilder builder=new ProcessBuilder("/system/bin/sh",
