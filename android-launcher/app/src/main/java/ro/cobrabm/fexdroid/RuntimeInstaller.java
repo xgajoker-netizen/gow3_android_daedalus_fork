@@ -79,7 +79,7 @@ public final class RuntimeInstaller {
                         "\"application_id\": \"com.gow3.android.bionic\"") ||
                     !identity.contains("\"java_package\": \"ro.cobrabm.fexdroid\""))
                 throw new IllegalStateException("Incompatible Bionic runtime identity");
-            if (mali && !identity.contains("\"cpu_backend\": \"arm64-aot-only\""))
+        if (identity.contains("\"cpu_backend\": \"arm64-aot-only\"") ||
                 throw new IllegalStateException("Mali runtime must be ARM64 native-only");
             if (identity.contains("\"cpu_backend\": \"arm64-aot-only\"")) {
                 requireExecutable(root,"gow3port/arm64/aot/bin/libbbrecomp.so");
