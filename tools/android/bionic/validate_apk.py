@@ -123,8 +123,8 @@ def main():
             with tarfile.open(fileobj=io.BytesIO(g57),mode='r:gz') as archive:
                 identity=json.load(archive.extractfile('runtime-manifest.json'))
                 cpu=archive.extractfile('gow3port/arm64/lib/libgow3cpu.so').read()
-                if identity.get('cpu_backend') == 'arm64-aot-only' or b'Guest CPU: ahead-of-time units only' in cpu:
-                    raise ValueError('Mali-G57 runtime must use FEX/JIT, not native-only AOT')
+                if identity.get('cpu_backend') != 'fex-jit' or b'Guest CPU: ahead-of-time units only' in cpu:
+                    raise ValueError('Mali-G57 runtime must be explicitly identified as FEX/JIT')
                 if archive.extractfile('gow3port/arm64/lib/libgow3present.so').read() != apk.read('lib/arm64-v8a/libgow3present.so'):
                     raise ValueError('Mali-G57 runtime presenter does not match APK JNI presenter')
     print('Validated separate ARM64 Bionic APK: identity, payload hash, driver pin and game-free contents')
