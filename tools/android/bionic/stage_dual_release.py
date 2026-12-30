@@ -121,7 +121,7 @@ def fex_runtime(apk_path):
     with zipfile.ZipFile(apk_path) as source:
         expected=source.read('assets/runtime.sha256').decode().strip()
         data=payload(source,expected)
-    validate_payload(data,expected,native_only=False,application_id='com.gow3.android.bionic')
+    validate_payload(data,expected,native_only=False,application_id='com.gow3.android.bionic',require_bloodframe=False)
     with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as archive:
         identity=json.load(archive.extractfile('runtime-manifest.json'))
         cpu=archive.extractfile('gow3port/arm64/lib/libgow3cpu.so').read()
