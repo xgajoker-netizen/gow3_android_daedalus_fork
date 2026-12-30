@@ -17,6 +17,7 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         fex_end = runner.index('\nelse\n', fex_start)
         fex = runner[fex_start:fex_end]
         self.assertIn('unset BB_AOT BB_AOT_MISS_LOG', fex)
+        self.assertIn('unset GOW3_LSFG_LIB GOW3_LSFG_DLL', runner)
         self.assertIn('set -- "$out/boot-linked.bin" --patches "$out/patches.bin"', fex)
         self.assertIn('AOT compilation skipped', fex)
         self.assertIn('export BB_AOT="$aot/libgow3aot.so"', runner)
@@ -37,6 +38,7 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         self.assertIn("Built-in PanVK packages target Mali CSF", manager)
         self.assertIn('if (GpuDriverManager.isG57JobManager())', activity)
         self.assertIn('env.put("GOW3_CPU_BACKEND","fex")', activity)
+        self.assertIn('env.put("GOW3_G57_ONLY","1")', activity)
         self.assertIn('env.put("GOW3_UB2_VRS","0")', activity)
         self.assertIn('env.put("GOW3_UB2_SHADER_EXACT","0")', activity)
         self.assertIn('env.put("GOW3_UB2_SHADER_REFINED","0")', activity)
