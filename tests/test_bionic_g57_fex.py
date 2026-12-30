@@ -28,10 +28,17 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         activity = self.read(
             "android-launcher/app/src/main/java/ro/cobrabm/fexdroid/GameActivity.java"
         )
+        preparation = self.read(
+            "android-launcher/app/src/main/java/ro/cobrabm/fexdroid/Arm64Preparation.java"
+        )
         self.assertIn("isG57JobManager()", manager)
         self.assertIn('Mali[- ]G57', manager)
+        self.assertIn('hardware.contains("mt6789")', manager)
+        self.assertIn("built-in PanVK packages target Mali CSF", manager)
         self.assertIn('if (GpuDriverManager.isG57JobManager())', activity)
         self.assertIn('env.put("GOW3_CPU_BACKEND","fex")', activity)
+        self.assertIn("progress.accept(100);", preparation)
+        self.assertIn("return 0;", preparation)
 
     def test_fex_cheat_installer_is_reached_only_without_aot(self):
         probe = self.read("src/probe.c")
