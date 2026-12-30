@@ -60,9 +60,13 @@ class MaliG57FexCheatPathTest(unittest.TestCase):
         )
         stage = self.read("tools/android/bionic/stage_dual_release.py")
         validator = self.read("tools/android/bionic/validate_apk.py")
+        package = self.read("tools/android/bionic/package_runtime.py")
         self.assertIn('g57 ? "runtime.g57"', installer)
+        self.assertIn('cpu_backend\':\'fex-jit', package)
+        self.assertIn("fex-jit", installer)
         self.assertIn("assets/'runtime.g57.payload'", stage)
         self.assertIn("fex_runtime(g57)", stage)
+        self.assertIn("fex-jit", stage)
         self.assertIn("--g57-runtime", validator)
 
     def test_runner_shell_syntax(self):
