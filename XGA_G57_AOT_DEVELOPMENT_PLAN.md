@@ -35,7 +35,7 @@ The G57 path uses the official 3.0.0 Bionic source with its existing FEX/JIT CPU
 - The source already has a translated-code hook dispatcher (`guest_cpu_hook`) and a FEX cheat installer.
 - The G57 launcher selects the dedicated `runtime.g57` payload and sets `GOW3_CPU_BACKEND=fex`.
 - The G57 preparation step skips AOT cache compilation; the game launch still performs the normal boot-image/patch preparation required by FEX.
-- The FEX runner leaves `BB_AOT` unset, and the G57 launcher explicitly sets `GOW3_UB2_VRS=0`, `GOW3_UB2_SHADER_EXACT=0`, and `GOW3_UB2_SHADER_REFINED=0`. This disables the AOT-only UB2 shader rewrites and 2x2 VRS path. It is a plausible mitigation for the orange/square artifacts previously seen on Mali-G57, but it is not a proven graphics fix until device testing.
+- The FEX runner leaves `BB_AOT` unset, and the G57 launcher explicitly sets `GOW3_UB2_VRS=0`, `GOW3_UB2_SHADER_EXACT=0`, and `GOW3_UB2_SHADER_REFINED=0`, and `GOW3_UB2_MATRIX=0`. This disables the AOT-only UB2 shader rewrites and 2x2 VRS path. It is a plausible mitigation for the orange/square artifacts previously seen on Mali-G57, but it is not a proven graphics fix until device testing.
 - Other GPU families retain their existing AOT paths.
 
 An ARM64 AOT-native cheat implementation may be explored later, but it is not required for this G57 release candidate.
