@@ -2,6 +2,9 @@ name: XGA PanVK G57 RC11 MRT compiler-fix candidate
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - xga-panvk-g57-mrt-fix
 
 permissions:
   contents: read
