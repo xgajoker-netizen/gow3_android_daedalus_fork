@@ -97,6 +97,8 @@ def main():
     p.add_argument('--aapt',required=True)
     p.add_argument('--ubo-test', action='store_true')
     p.add_argument('--dual-release', action='store_true')
+    p.add_argument('--g57-runtime', action='store_true',
+                   help='require and validate the separate Mali-G57 FEX/JIT runtime')
     a=p.parse_args()
     badging=subprocess.check_output([a.aapt,'dump','badging',str(a.apk)],text=True)
     package = 'com.gow3.android.bionic.ub2' if (a.ubo_test or a.dual_release) else 'com.gow3.android.bionic'
@@ -112,6 +114,19 @@ def main():
                 raise ValueError('Release version or app label mismatch')
             apk.getinfo('lib/arm64-v8a/libgow3present_mali.so')
             validate_payload(apk.read('assets/runtime.mali.payload'),apk.read('assets/runtime.mali.sha256').decode(),native_only=True,application_id='com.gow3.android.bionic.malitest')
+        if a.g57_runtime:
+            if not a.dual_release:
+                raise ValueError('--g57-runtime requires --dual-release')
+            g57=apk.read('assets/runtime.g57.payload')
+            g57_hash=apk.read('assets/runtime.g57.sha256').decode()
+            validate_payload(g57,g57_hash,native_only=False,application_id='com.gow3.android.bionic')
+            with tarfile.open(fileobj=io.BytesIO(g57),mode='r:gz') as archive:
+                identity=json.load(archive.extractfile('runtime-manifest.json'))
+                cpu=archive.extractfile('gow3port/arm64/lib/libgow3cpu.so').read()
+                if identity.get('cpu_backend') == 'arm64-aot-only' or b'Guest CPU: ahead-of-time units only' in cpu:
+                    raise ValueError('Mali-G57 runtime must use FEX/JIT, not native-only AOT')
+                if archive.extractfile('gow3port/arm64/lib/libgow3present.so').read() != apk.read('lib/arm64-v8a/libgow3present.so'):
+                    raise ValueError('Mali-G57 runtime presenter does not match APK JNI presenter')
     print('Validated separate ARM64 Bionic APK: identity, payload hash, driver pin and game-free contents')
 
 if __name__=='__main__':main()
