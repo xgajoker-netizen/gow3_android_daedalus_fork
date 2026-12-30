@@ -14,6 +14,11 @@ export GOW3_BIONIC_RUNNER="$base/run-bionic.sh"
 export GOW3_CONFIG="$base/gow3.ini"
 unset BB_AOT BB_AOT_MISS_LOG
 mode=${1:-game}
+cpu_backend=${GOW3_CPU_BACKEND:-aot}
+case "$cpu_backend" in
+    aot|fex) ;;
+    *) echo "Invalid CPU backend: $cpu_backend" >&2; exit 2 ;;
+esac
 if [ "$mode" = aot-compile ]; then
     export GOW3_AOT_COMPILE_ONLY=1 GOW3_BIONIC_DRIVER=system
 fi
@@ -125,11 +130,16 @@ vulkan_status=ok
 if [ "$mode" != aot-compile ]; then
     "$probe" --vulkan-only || { echo 'Bionic Vulkan driver initialization failed' >&2; exit 4; }
 fi
-# Native-only: validate host ISA and the selected executable/modules on every start.
-"$probe" --aot-host-check || {
-    echo 'AOT: CPU does not meet the ARMv8.2 profile.' >&2
-    exit 6
-}
+# Prepare the linked guest image for either backend. AOT additionally validates
+# the host ISA; the Mali-G57 Job Manager path deliberately uses FEX/JIT instead.
+if [ "$cpu_backend" = aot ]; then
+    "$probe" --aot-host-check || {
+        echo 'AOT: CPU does not meet the ARMv8.2 profile.' >&2
+        exit 6
+    }
+else
+    echo 'CPU backend: FEX JIT (AOT bypass for Mali-G57 Job Manager)'
+fi
 "$python" "$base/scripts/aot_local.py" --prepare "$runtime/bin/gow3-prepare" \
     --game "$game" --out "$out"
 # Graphics options, patch selection and the direct memory (DMEM)/VBlank the selected patches need.
@@ -243,26 +253,39 @@ case "$present_size" in
 esac
 
 cd "$base"
-compiler="$runtime/aot/bin/libbbrecomp.so"
-[ -x "$compiler" ] || { echo 'AOT: Android compiler unavailable' >&2; exit 5; }
-cache_only=
-if [ "$mode" != aot-compile ]; then cache_only=--require-cache; fi
-aot=$(exec "$python" "$base/scripts/aot_local.py" --android --game "$game" \
-    --boot "$out/boot-linked.bin" --patches "$out/patches.bin" \
-    --out "$files/gow3-aot" --compiler "$compiler" --bundle "$runtime/aot/bundle" $cache_only) || {
-    result=$?
-    if [ "$result" = 7 ]; then exit 7; fi
-    exit 5
-}
-echo 'AOT: local ARM64 code ready (TSO off)'
-if [ "$mode" = aot-compile ]; then exit 0; fi
-export BB_AOT="$aot/libgow3aot.so" BB_AOT_MISS_LOG="$base/logs/aot-misses.log"
+if [ "$cpu_backend" = fex ]; then
+    # The generic Bionic runtime includes FEXCore. Keeping BB_AOT unset selects
+    # guest_cpu_fex.cpp, which has the translated-code cheat hook dispatcher.
+    # The original linked image and its verified patch table are passed to probe.
+    unset BB_AOT BB_AOT_MISS_LOG
+    [ -s "$out/boot-linked.bin" ] && [ -s "$out/patches.bin" ] || {
+        echo 'FEX: prepared boot image or patch table is missing' >&2
+        exit 5
+    }
+    set -- "$out/boot-linked.bin" --patches "$out/patches.bin"
+    echo 'FEX: JIT runtime selected; AOT compilation skipped'
+else
+    compiler="$runtime/aot/bin/libbbrecomp.so"
+    [ -x "$compiler" ] || { echo 'AOT: Android compiler unavailable' >&2; exit 5; }
+    cache_only=
+    if [ "$mode" != aot-compile ]; then cache_only=--require-cache; fi
+    aot=$(exec "$python" "$base/scripts/aot_local.py" --android --game "$game" \
+        --boot "$out/boot-linked.bin" --patches "$out/patches.bin" \
+        --out "$files/gow3-aot" --compiler "$compiler" --bundle "$runtime/aot/bundle" $cache_only) || {
+        result=$?
+        if [ "$result" = 7 ]; then exit 7; fi
+        exit 5
+    }
+    echo 'AOT: local ARM64 code ready (TSO off)'
+    if [ "$mode" = aot-compile ]; then exit 0; fi
+    export BB_AOT="$aot/libgow3aot.so" BB_AOT_MISS_LOG="$base/logs/aot-misses.log"
+    set -- "$aot/boot-native.bin"
+fi
 # Only remove stale shader diagnostic dumps, never shader caches or saves.
 rm -rf "$base/logs/ub2-shaders"
 export GOW3_UB2_SHADER_EXACT="${GOW3_UB2_SHADER_EXACT:-1}"
 export GOW3_UB2_SHADER_REFINED="${GOW3_UB2_SHADER_REFINED:-1}"
 export GOW3_UB2_MATRIX="${GOW3_UB2_MATRIX:-1}"
-set -- "$aot/boot-native.bin"
 echo "Bionic: driver=$turnip chip=$chip; starting God of War III"
 "$probe" "$@" --content-profile "$out/content.bin" \
     --app0 "$game" --user "$base/user" --timeout "${GOW3_TIMEOUT:-0}"
