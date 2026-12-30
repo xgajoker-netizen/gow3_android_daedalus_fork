@@ -111,8 +111,12 @@ public final class GpuDriverManager {
     public static boolean isG57JobManager() {
         if (new File("/dev/kgsl-3d0").exists()) return false;
         String renderer=maliRenderer();
-        return renderer!=null && java.util.regex.Pattern.compile(
-            "(?i).*\\bMali[- ]G57(?:\\b|[^0-9].*)").matcher(renderer).matches();
+        if (renderer!=null && java.util.regex.Pattern.compile(
+            "(?i).*\\bMali[- ]G57(?:\\b|[^0-9].*)").matcher(renderer).matches()) return true;
+        // MT6789 (Helio G99) is paired with Mali-G57 MC2. Keep this fallback
+        // for firmware builds that hide the GLES renderer during early startup.
+        String hardware=(Build.HARDWARE+" "+Build.BOARD).toLowerCase(Locale.ROOT);
+        return hardware.contains("mt6789");
     }
 
     /** Graphics defaults follow the device GPU, independent of the selected driver. */
@@ -163,6 +167,13 @@ public final class GpuDriverManager {
         PERF_1_SHA="7e97db4d79d81ec9461d1e0676b62a865561cb56e21c151693aa25ffbe749f1c", PERF_1_LABEL="JimVulkan PanVK Mesa 27 R10";
     private static boolean isPerformancePanvk(String id) {
         return PERF_0_ID.equals(id) || PERF_1_ID.equals(id);
+    }
+    private static boolean isBuiltInPanvkSelection(String id) {
+        return isPerformancePanvk(id) || "panvk-v4".equals(id) ||
+               "panvk".equals(id) || "panvk-next".equals(id);
+    }
+    private static IOException g57PanvkError() {
+        return new IOException("Mali-G57 is a Job Manager GPU. Built-in PanVK packages target Mali CSF; import a compatible Job Manager PanVK driver and select it under Custom.");
     }
     private static String performanceZip(String id) {
         return PERF_0_ID.equals(id) ? PERF_0_ZIP : PERF_1_ZIP;
@@ -256,6 +267,7 @@ public final class GpuDriverManager {
     }
     public static void select(Context context,String value) throws IOException {
         if (!supported(context)) throw new IOException("Custom drivers require the Bionic runtime");
+        if (isG57JobManager() && isBuiltInPanvkSelection(value)) throw g57PanvkError();
         if (value.startsWith("custom:")) DriverArchive.read(root(context),value.substring(7),Build.VERSION.SDK_INT);
         else if (isPerformancePanvk(value)) { if (!hasPerformancePanvk(context,value)) throw new IOException("Experimental PanVK unavailable"); }
         else if ("panvk-v4".equals(value)) { if (!hasPanvkV4(context)) throw new IOException("PanVK V4 unavailable"); }
@@ -301,6 +313,7 @@ public final class GpuDriverManager {
     /** Explicit choices never fall back to a different driver after a load failure. */
     public static void configureEnvironment(Context context,Map<String,String> environment) throws IOException {
         String selection=exynosDevice() ? "system" : selected(context);
+        if (isG57JobManager() && isBuiltInPanvkSelection(selection)) throw g57PanvkError();
         environment.remove("GOW3_CUSTOM_VULKAN_DRIVER"); environment.remove("GOW3_VULKAN_DRIVER");
         if (isPerformancePanvk(selection)) {
             try {
